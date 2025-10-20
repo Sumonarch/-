@@ -9,34 +9,7 @@ export const asyncRouterMap = [
     name: 'MenuIndex.vue',
     component: BasicLayout,
     meta: { title: '首页' },
-    redirect: '/dashboard/workplace',
-    children: [
-      // dashboard
-      {
-        path: 'dashboard',
-        name: 'dashboard',
-        redirect: '/dashboard/workplace',
-        component: RouteView,
-        // eslint-disable-next-line standard/object-curly-even-spacing
-        meta: { title: '仪表盘', keepAlive: true, icon: bxAnaalyse /* permission: [ 'dashboard' ] */ },
-        children: [
-          {
-            path: 'analysis/:pageNo([1-9]\\d*)?',
-            name: 'Analysis',
-            component: () => import('@/views/system/dashboard/Analysis'),
-            // eslint-disable-next-line standard/object-curly-even-spacing
-            meta: { title: '分析页', keepAlive: true /* permission: [ 'dashboard' ] */ }
-          },
-          {
-            path: 'workplace',
-            name: 'Workplace',
-            component: () => import('@/views/system/dashboard/Workplace'),
-            // eslint-disable-next-line standard/object-curly-even-spacing
-            meta: { title: '工作台', keepAlive: false/*, permission: [ 'dashboard' ] */ }
-          }
-        ]
-      }
-    ]
+    redirect: '/index/welcome',
   },
   {
     path: '*', redirect: '/404', hidden: true

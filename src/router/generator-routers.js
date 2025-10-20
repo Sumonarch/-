@@ -13,7 +13,6 @@ const constantRouterComponents = {
   '404': () => import('@/views/system/exception/404'),
   '500': () => import('@/views/system/exception/500'),
 
-  'Workplace': () => import('@/views/system/dashboard/Workplace'),
   // account
   'AccountCenter': () => import('@/views/system/account/center/Index'),
   'AccountSettings': () => import('@/views/system/account/settings/Index'),
