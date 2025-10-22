@@ -37,7 +37,15 @@
         :rowSelection="options.rowSelection">
         <template slot="operator" v-if="hasPerm('sssroute:import')">
           <a-button @click="handleImport" icon="upload" type="primary">导入</a-button>
-          <a-button @click="handleExport" icon="download" type="primary" style="margin-left: 10px">全部导出</a-button>
+          <a-button 
+            type="primary" 
+            icon="download" 
+            @click="handleExport"
+            title="导出当前查询条件下的所有数据（请先点击查询筛选数据）"
+            style="margin-left: 10px"
+          >
+            导出查询结果
+          </a-button>
           <a-button @click="handleExportSelected" icon="download" type="primary" style="margin-left: 10px"
             :disabled="selectedRowKeys.length === 0">
             选择导出
@@ -64,7 +72,7 @@
 
 <script>
   import { STable, XCard, XDown } from '@/components'
-  import { sssRoutePage, sssRouteDelete, sssRouteExport, sssRouteExportSelected, sssRouteImport } from '@/api/modular/sss/routeManage'
+  import { sssRoutePage, sssRouteDelete, sssRouteExport, sssRouteExportSelected } from '@/api/modular/sss/routeManage'
   import importForm from './importForm'
   import editForm from './editForm'
 
@@ -79,6 +87,7 @@
 
     data() {
       return {
+        hasSearched: false, // 新增：标记是否执行过查询
         // 查询参数
         queryParam: {},
         // 表头
@@ -92,7 +101,7 @@
             dataIndex: 'address'
           },
           {
-            title: '第三方设备号',
+            title: '三方设备号',
             dataIndex: 'thirdPartyDeviceNo'
           },
           {
@@ -149,12 +158,12 @@
        * 导出全部
        */
       async handleExport() {
-        try {
+          this.confirmLoading = true
           const response = await sssRouteExport(this.queryParam)
+          
           this.downloadFile(response, `线路数据_${new Date().toLocaleString('zh-CN').replace(/[^\d]/g, '')}.xlsx`)
-        } catch (error) {
-          this.$message.error('导出失败：' + error.message)
-        }
+          
+          //this.$message.error('导出失败：' + error.message)
       },
 
       /**
@@ -165,14 +174,12 @@
           this.$message.warning('请先选择要导出的数据')
           return
         }
+        this.confirmLoading = true
+        const paramIds = this.selectedRowKeys.map(d => ({ id: d }))
+        const response = await sssRouteExportSelected(paramIds)
+        this.downloadFile(response, `线路数据_${new Date().toLocaleString('zh-CN').replace(/[^\d]/g, '')}.xlsx`)
 
-        try {
-          const paramIds = this.selectedRowKeys.map(d => ({ id: d }))
-          const response = await sssRouteExportSelected(paramIds)
-          this.downloadFile(response, `选中线路数据_${new Date().toLocaleString('zh-CN').replace(/[^\d]/g, '')}.xlsx`)
-        } catch (error) {
-          this.$message.error('导出失败：' + error.message)
-        }
+        //this.$message.error('导出失败：' + error.message)
       },
 
       /**
@@ -188,6 +195,7 @@
         link.download = fileName
         link.click()
         URL.revokeObjectURL(url)
+        this.confirmLoading = false
         this.$message.success('导出成功')
       },
       /**
@@ -219,17 +227,6 @@
           }
         }).catch((err) => {
           this.$message.error('删除错误：' + err.message)
-        })
-      },
-      /**
-       * 批量导出
-       */
-      batchExport() {
-        const paramIds = this.selectedRowKeys.map((d) => {
-          return { 'id': d }
-        })
-        sssRouteExport(paramIds).then((res) => {
-          this.$refs.batchExport.downloadfile(res)
         })
       },
       handleOk() {
