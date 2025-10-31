@@ -44,7 +44,7 @@
             title="导出当前查询条件下的所有数据（请先点击查询筛选数据）"
             style="margin-left: 10px"
           >
-            导出查询结果
+            导出全部
           </a-button>
           <a-button @click="handleExportSelected" icon="download" type="primary" style="margin-left: 10px"
             :disabled="selectedRowKeys.length === 0">

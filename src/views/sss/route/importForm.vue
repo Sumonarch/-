@@ -86,12 +86,17 @@
         const isJson = sniff.trim().startsWith('{')
         if (isJson) {
           const json = JSON.parse(sniff)  
-          // 取 data 字段
-          const data = json.data
-          if (data.success) {
-            this.$message.success(data.message)
-          } else {
-            this.$message.warning(data.message) // 业务失败
+          if (json.code != 200) {
+            this.$message.error(json.message)
+          }else
+          {
+            // 取 data 字段
+            const data = json.data
+            if (data.success) {
+              this.$message.success(data.message)
+            } else {
+              this.$message.warning(data.message) // 业务失败
+            }
           }
         }
         else{

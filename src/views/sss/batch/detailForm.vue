@@ -1,0 +1,282 @@
+<template>
+  <a-modal
+    title="波次详情"
+    :width="1600"
+    :visible="visible"
+    :confirmLoading="confirmLoading"
+    @cancel="handleCancel"
+    :footer="null"
+  >
+    <a-spin :spinning="confirmLoading">
+      <a-button @click="handleExportSelected" icon="download" type="primary" style="margin-left: 10px">
+        导出波次总拣单
+      </a-button>
+      <a-table
+        ref="table"
+        :columns="columns"
+        :data-source="tableData"
+        :rowKey="record => record.id"
+        :loading="loading"
+        :pagination="pagination"
+        @change="handleTableChange"
+        size="middle"
+        :expandIconAsCell="true"
+        :expandIconColumnIndex="0"
+      >
+        <!-- 主表列定义 -->
+        <span slot="mustReplenish" slot-scope="text">
+          <a-badge :status="text ? 'success' : 'default'" :text="text ? '是' : '否'" />
+        </span>
+        <span slot="orderStatus" slot-scope="text">
+          <a-tag :color="orderStatusColor(text)">{{ orderStatusFilter(text) }}</a-tag>
+        </span>
+        
+        <!-- 嵌套子表格 - 订单明细 -->
+        <template slot="expandedRowRender" slot-scope="record">
+          <a-table
+            :columns="innerColumns"
+            :data-source="record.orderDetails || []"
+            :pagination="false"
+            size="small"
+            bordered
+          >
+            <span slot="isLowPrice" slot-scope="text">
+              <a-badge :status="text ? 'success' : 'default'" :text="text ? '是' : '否'" />
+            </span>
+          </a-table>
+        </template>
+      </a-table>
+    </a-spin>
+  </a-modal>
+</template>
+
+<script>
+import { sssBatchDetail } from '@/api/modular/sss/batchManage'
+import { sysDictTypeDropDown } from '@/api/modular/system/dictManage'
+
+export default {
+  data() {
+    return {
+      visible: false,
+      confirmLoading: false,
+      loading: false,
+      tableData: [],
+      orderStatus: [], // 订单状态
+      batchId: null, 
+      // 分页配置
+      pagination: {
+        current: 1,
+        pageSize: 10,
+        total: 0,
+        showSizeChanger: true,
+        pageSizeOptions: ['10', '20', '50'],
+        showTotal: total => `共 ${total} 条`
+      },
+
+      // 主表列定义 - 订单列表
+      columns: [
+        {
+          title: '分拣单号',
+          dataIndex: 'sortingNo',
+        },
+        {
+          title: '货柜编码',
+          dataIndex: 'cabinetCode',
+        },
+        {
+          title: '三方设备号',
+          dataIndex: 'thirdPartyDeviceNo',
+        },
+        {
+          title: '店铺名称',
+          dataIndex: 'shopName',
+        },
+        {
+          title: '店铺地址',
+          dataIndex: 'shopAddress',
+        },
+        {
+          title: '点位等级',
+          dataIndex: 'pointLevel',
+        },
+        {
+          title: '可补货周期',
+          dataIndex: 'replenishCycle',
+        },
+        {
+          title: '可补货时间范围',
+          dataIndex: 'replenishTimeRange',
+        },
+        {
+          title: '推单时间',
+          dataIndex: 'pushTime',
+        },
+        {
+          title: '必盘补货',
+          dataIndex: 'mustReplenish',
+          scopedSlots: { customRender: 'mustReplenish' }
+        },
+        {
+          title: '播种状态',
+          dataIndex: 'orderStatus',
+          scopedSlots: { customRender: 'orderStatus' }
+        },
+        {
+          title: '波次号',
+          dataIndex: 'batch.batchCode',
+        },
+        {
+          title: '完成时间',
+          dataIndex: 'completeTime',
+          width: 120,
+        }
+      ],
+      
+      // 子表格列定义 - 订单明细
+      innerColumns: [
+        {
+          title: '货道号',
+          dataIndex: 'channelNo',
+        },
+        {
+          title: '商品名称',
+          dataIndex: 'productName',
+        },
+        {
+          title: '商品编码',
+          dataIndex: 'productCode',
+        },
+        {
+          title: '商品条码',
+          dataIndex: 'productBarcode',
+        },
+        {
+          title: '库存',
+          dataIndex: 'stock',
+        },
+        {
+          title: '待补货',
+          dataIndex: 'replenishedQuantity',
+        },
+        {
+          title: '低价品',
+          dataIndex: 'isLowPrice',
+          scopedSlots: { customRender: 'isLowPrice' }
+        },
+        {
+          title: '已完成播种数量',
+          dataIndex: 'completeQuantity',
+        },
+      ]
+    }
+  },
+
+  methods: {
+    /**
+     * 显示弹窗
+     */
+    show(batchId) {
+      this.visible = true
+      this.batchId = batchId// 保存传递过来的详情数据
+      this.sysDictTypeDropDown()
+      this.loadData() // 移除参数，使用实例的this.details
+    },
+
+    /**
+     * 获取字典数据
+     */
+    sysDictTypeDropDown () {
+      sysDictTypeDropDown({ code: 'sss_order_status' }).then((res) => {
+        this.orderStatus = res.data
+      })
+    },
+    /**
+     * 订单状态转换
+     */
+    orderStatusFilter(value) {
+      const values = this.orderStatus.filter(item => item.code == value)
+      if (values.length > 0) {
+        return values[0].value
+      }
+    },
+    orderStatusColor(value){
+      const values = this.orderStatus.filter(item => item.code == value)
+      if (values.length > 0) {
+        return values[0].color
+      }
+    },
+
+    loadData (pager = { current: 1, pageSize: 10 }) {
+      this.loading = true
+      // 组装参数：符合后端BatchDetailInputModel格式
+      const parameter = {
+        pageNo: pager.current,
+        pageSize: pager.pageSize,
+        SssBatchId: this.batchId, 
+      }
+      sssBatchDetail(parameter).then((res) => {
+        this.loading = false
+        if (res.success) {
+          this.tableData = res.data.rows
+          // 更新分页
+          this.pagination = {
+            ...this.pagination,
+            current: res.data.pageNo,
+            pageSize: res.data.pageSize,
+            total: res.data.totalRows
+          }
+        } else {
+          this.$message.error('查询失败：' + res.message)
+        }
+      }).catch((err) => {
+        this.loading = false
+        this.$message.error('查询错误：' + err.message)
+      })
+    },
+
+    /**
+     * 分页变化处理
+     */
+    handleTableChange(pagination) {
+      this.loadData(pagination)
+    },
+
+    /**
+     * 关闭弹窗
+     */
+    handleCancel() {
+      this.visible = false
+      this.tableData = []
+      this.pagination.current = 1
+      this.pagination.total = 0
+    },
+
+    /**
+     * 导出
+     */
+    async handleExportSelected() {
+      this.$message.warning('正在努力开发中~~~')
+      // if (this.selectedRowKeys.length === 0) {
+      //   this.$message.warning('请先选择要导出的数据')
+      //   return
+      // }
+      // this.loading = true
+      // try {
+      //   const paramIds = this.selectedRowKeys.map(d => ({ id: d }))
+      //   const response = await sssBatchExportSelected(paramIds)
+      //   this.downloadFile(response, `选中订单数据_${new Date().toLocaleString('zh-CN').replace(/[^\d]/g, '')}.xlsx`)
+      // } catch (error) {
+      //   this.$message.error('导出失败：' + error.message)
+      // } finally {
+      //   this.loading = false
+      // }
+    },
+  }
+}
+</script>
+
+<style lang="less" scoped>
+.ant-table-wrapper {
+  margin-top: 0;
+}
+</style>

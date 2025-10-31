@@ -19,8 +19,8 @@
               </a-form-item>
             </a-col>
             <a-col :md="8" :sm="24">
-              <a-form-item label="三方设备号">
-                <a-input v-model="queryParam.thirdPartyDeviceNo" allow-clear placeholder="请输入三方设备号" />
+              <a-form-item label="分拣单号">
+                <a-input v-model="queryParam.sortingNo" allow-clear placeholder="请输入分拣单号" />
               </a-form-item>
             </a-col>
             <a-col :md="8" :sm="24">
@@ -98,21 +98,25 @@
             <a>删除</a>
           </a-popconfirm>
         </span>
-        
+        <span slot="mustReplenish" slot-scope="text">
+          <a-badge :status="text ? 'success' : 'default'" :text="text ? '是' : '否'" />
+        </span>
+        <span slot="orderStatus" slot-scope="text">
+          <a-tag :color="orderStatusColor(text)">{{ orderStatusFilter(text) }}</a-tag>
+        </span>
+
         <!-- 嵌套子表格 - 订单详情 -->
         <template slot="expandedRowRender" slot-scope="record">
           <a-table
             :columns="innerColumns"
-            :data-source="record.details"
+            :data-source="record.orderDetails"
             :pagination="false"
             size="small"
           >
             <span slot="isLowPrice" slot-scope="text">
               <a-badge :status="text ? 'success' : 'default'" :text="text ? '是' : '否'" />
             </span>
-            <span slot="mustReplenish" slot-scope="text">
-              <a-badge :status="text ? 'success' : 'default'" :text="text ? '是' : '否'" />
-            </span>
+            
           </a-table>
         </template>
       </a-table>
@@ -127,6 +131,7 @@ import { XCard } from '@/components'
 import { sssOrderPage, sssOrderDelete } from '@/api/modular/sss/orderManage'
 import { sysDictTypeDropDown } from '@/api/modular/system/dictManage'
 import importForm from './importForm'
+import moment from 'moment'; // 导入 moment
 
 export default {
   components: {
@@ -195,6 +200,15 @@ export default {
           scopedSlots: { customRender: 'mustReplenish' }
         },
         {
+          title: '播种状态',
+          dataIndex: 'orderStatus',
+          scopedSlots: { customRender: 'orderStatus' }
+        },
+        {
+          title: '波次号',
+          dataIndex: 'batch.batchCode',
+        },
+        {
           title: '完成时间',
           dataIndex: 'completeTime',
         },
@@ -236,7 +250,11 @@ export default {
           title: '低价品',
           dataIndex: 'isLowPrice',
           scopedSlots: { customRender: 'isLowPrice' }
-        }
+        },
+        {
+          title: '已完成播种数量',
+          dataIndex: 'completeQuantity',
+        },
       ]
     }
   },
@@ -299,6 +317,21 @@ export default {
       sysDictTypeDropDown({ code: 'sss_order_status' }).then((res) => {
         this.orderStatus = res.data
       })
+    },
+    /**
+     * 订单状态转换
+     */
+    orderStatusFilter(value) {
+      const values = this.orderStatus.filter(item => item.code == value)
+      if (values.length > 0) {
+        return values[0].value
+      }
+    },
+    orderStatusColor(value){
+      const values = this.orderStatus.filter(item => item.code == value)
+      if (values.length > 0) {
+        return values[0].color
+      }
     },
 
     /**
@@ -403,6 +436,7 @@ export default {
       this.queryParam = {}
       this.dateRange = []
       this.selectedRowKeys = []
+      this.initDateRange()
       this.loadTableData({ current: 1, pageSize: this.pagination.pageSize })
     },
 
