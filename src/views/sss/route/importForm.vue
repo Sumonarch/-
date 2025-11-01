@@ -80,7 +80,7 @@
         const sniff = await new Promise(r => {
           const rd = new FileReader()
           rd.onload = () => r(rd.result)
-          rd.readAsText(blob.slice(0, 256))
+          rd.readAsText(blob) // 读取整个 blob，不截断
         })
 
         const isJson = sniff.trim().startsWith('{')

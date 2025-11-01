@@ -1,7 +1,7 @@
 <template>
   <a-modal
-    title="线路编辑"
-    :width="1000" 
+    title="波次编辑"
+    :width="600" 
     :visible="visible"
     :confirmLoading="confirmLoading"
     @ok="handleSubmit"
@@ -17,119 +17,34 @@
         <!-- 一行两列布局 -->
         <a-row :gutter="16">
           <!-- 第一列 -->
-          <a-col :span="12">
+          <a-col :span="24">
             <a-form-item
               label="点位名称"
               :labelCol="labelCol"
               :wrapperCol="wrapperCol"
               has-feedback
             >
-              <a-input 
-                placeholder="请输入点位名称" 
-                v-decorator="['pointName', {
-                  rules: [{required: true, message: '请输入点位名称！'}]
-                }]" 
-              />
-            </a-form-item>
-          </a-col>
-
-          <!-- 第二列 -->
-          <a-col :span="12">
-            <a-form-item
-              label="地址"
-              :labelCol="labelCol"
-              :wrapperCol="wrapperCol"
-              has-feedback
-            >
-              <a-input 
-                placeholder="请输入地址" 
-                v-decorator="['address', {
-                  rules: [{required: true, message: '请输入地址！'}]
-                }]" 
-              />
+              <a-select v-model="queryParam.status" allow-clear placeholder="请选择波次优先级">
+                <a-select-option v-for="item in priority" :key="item.code" :value="item.code">
+                  {{ item.value }}
+                </a-select-option>
+              </a-select>
             </a-form-item>
           </a-col>
         </a-row>
-
-        <a-row :gutter="16">
-          <a-col :span="12">
-            <a-form-item
-              label="第三方设备号"
-              :labelCol="labelCol"
-              :wrapperCol="wrapperCol"
-              has-feedback
-            >
-              <a-input 
-                placeholder="请输入第三方设备号" 
-                v-decorator="['thirdPartyDeviceNo', {
-                  rules: [{required: true, message: '请输入第三方设备号！'}]
-                }]"
-              />
-            </a-form-item>
-          </a-col>
-
-          <a-col :span="12">
-            <a-form-item
-              label="货柜编码"
-              :labelCol="labelCol"
-              :wrapperCol="wrapperCol"
-              has-feedback
-            >
-              <a-input 
-                placeholder="请输入货柜编码" 
-                v-decorator="['cabinetCode', {
-                  rules: [{required: true, message: '请输入货柜编码！'}]
-                }]" 
-              />
-            </a-form-item>
-          </a-col>
-        </a-row>
-
-        <a-row :gutter="16">
-          <a-col :span="12">
-            <a-form-item
-              label="司机"
-              :labelCol="labelCol"
-              :wrapperCol="wrapperCol"
-              has-feedback
-            >
-              <a-input 
-                placeholder="请输入司机信息" 
-                v-decorator="['driver', {
-                  rules: [{required: true, message: '请输入司机信息！'}]
-                }]" 
-              />
-            </a-form-item>
-          </a-col>
-
-          <a-col :span="12">
-            <a-form-item
-              label="线路"
-              :labelCol="labelCol"
-              :wrapperCol="wrapperCol"
-              has-feedback
-            >
-              <a-input 
-                placeholder="请输入线路信息" 
-                v-decorator="['routeLine', {
-                  rules: [{required: true, message: '请输入线路信息！'}]
-                }]" 
-              />
-            </a-form-item>
-          </a-col>
-        </a-row>
-
       </a-form>
     </a-spin>
   </a-modal>
 </template>
 
 <script>
-import { sssRouteEdit } from '@/api/modular/sss/routeManage'
+import { sssBatchEdit } from '@/api/modular/sss/batchManage'
+import { sysDictTypeDropDown } from '@/api/modular/system/dictManage'
 
 export default {
   data () {
     return {
+      priority: [], // 波次优先级
       labelCol: {
         xs: { span: 24 },
         sm: { span: 6 }
@@ -143,6 +58,9 @@ export default {
       form: this.$form.createForm(this)
     }
   },
+   created() {
+    this.sysDictTypeDropDown()
+  },
   methods: {
     // 初始化编辑表单
     edit (record) {
@@ -151,14 +69,18 @@ export default {
       setTimeout(() => {
         this.form.setFieldsValue({
           id: record.id,
-          pointName: record.pointName || '',
-          address: record.address || '',
-          thirdPartyDeviceNo: record.thirdPartyDeviceNo || '',
-          cabinetCode: record.cabinetCode || '',
-          driver: record.driver || '',
-          routeLine: record.routeLine || ''
+          priority: record.priority || '',
         })
       }, 100)
+    },
+
+    /**
+     * 获取字典数据
+     */
+    sysDictTypeDropDown () {
+      sysDictTypeDropDown({ code: 'sss_batch_priority' }).then((res) => {
+        this.priority = res.data
+      })
     },
 
     // 提交表单
@@ -166,7 +88,7 @@ export default {
       this.confirmLoading = true
       this.form.validateFields((errors, values) => {
         if (!errors) {
-          sssRouteEdit(values).then((res) => {
+          sssBatchEdit(values).then((res) => {
             if (res.success) {
               this.$message.success('编辑成功')
               this.visible = false
