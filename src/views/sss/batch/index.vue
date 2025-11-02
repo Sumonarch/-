@@ -144,7 +144,7 @@ export default {
 
   created() {
     this.sysDictTypeDropDown()
-    this.initDateRange()
+    //this.initDateRange()
   },
 
   methods: {
@@ -266,7 +266,7 @@ export default {
         if (res.success) {
           this.$message.success('删除成功')
           this.selectedRowKeys = []
-          this.loadTableData()
+          this.handleOk()
         } else {
           this.$message.error('删除失败：' + res.message)
         }
