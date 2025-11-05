@@ -2,10 +2,10 @@
   <div class="footer">
     <div class="links">
     </div>
-    <div class="copyright">
+    <!-- <div class="copyright">
       Copyright © 2022-{{currentYear}} <a target="_blank" href="http://www.szginnee.com/">Ginnee</a> All rights reserved.
-      <!-- Powered by <a target="_blank" href="https://www.xiaonuo.vip/">Snowy 1.8</a> -->
-    </div>
+    </div> -->
+     <!-- Powered by <a target="_blank" href="https://www.xiaonuo.vip/">Snowy 1.8</a> -->
   </div>
 </template>
 

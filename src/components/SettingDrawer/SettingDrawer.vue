@@ -162,10 +162,11 @@
           </a-alert>
         </div>
       </div>
-      <div class="setting-drawer-index-handle" @click="toggle" slot="handle">
+      <!-- 手动注释主题配置按钮 -->
+      <!-- <div class="setting-drawer-index-handle" @click="toggle" slot="handle">
         <a-icon type="setting" v-if="!visible"/>
         <a-icon type="close" v-else/>
-      </div>
+      </div> -->
     </a-drawer>
   </div>
 </template>

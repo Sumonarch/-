@@ -15,7 +15,7 @@
 
       <route-view></route-view>
 
-      <div class="footer">
+      <!-- <div class="footer">
         <div class="links">
           <a href="_self">帮助</a>
           <a href="_self">隐私</a>
@@ -23,9 +23,9 @@
         </div>
         <div class="copyright">
           Copyright © 2022-{{currentYear}} <a target="_blank" href="http://www.szginnee.com/">Ginnee</a> All rights reserved.
-          <!-- Powered by <a target="_blank" href="https://www.xiaonuo.vip/">Snowy 1.8</a> -->
         </div>
-      </div>
+      </div> -->
+      <!-- Powered by <a target="_blank" href="https://www.xiaonuo.vip/">Snowy 1.8</a> -->
     </div>
   </div>
 </template>
@@ -98,7 +98,8 @@ export default {
           }
 
           .logo {
-            height: 88px;
+            height: 95px;
+            width: 110px;
             vertical-align: top;
             margin-right: 16px;
             border-style: none;

@@ -11,8 +11,8 @@
 
 <style>
   .imgaeginne {
-    width: 60%;
-    height: 100%;
+    width: 40%;
+    height: 95%;
   }
   .logoginne {
     background: transparent;

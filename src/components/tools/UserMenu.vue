@@ -5,7 +5,7 @@
         <a-icon type="fullscreen-exit" v-if="isFullscreen"/>
         <a-icon type="fullscreen" v-else/>
       </span>
-      <notice-icon class="action"/>
+      <!-- <notice-icon class="action"/> -->
       <a-dropdown>
         <span class="action ant-dropdown-link user-dropdown-menu">
           <a-avatar class="avatar" size="small" :src="avatar"/>
@@ -18,12 +18,12 @@
               <span>切换应用</span>
             </a>
           </a-menu-item>
-          <a-menu-item key="0">
+          <!-- <a-menu-item key="0">
             <router-link :to="{ name: 'center' }">
               <a-icon type="user"/>
               <span>个人中心</span>
             </router-link>
-          </a-menu-item>
+          </a-menu-item> -->
           <a-menu-item key="1">
             <router-link :to="{ name: 'settings' }">
               <a-icon type="setting"/>
@@ -56,7 +56,7 @@
           <a-menu
             mode="inline"
             :default-selected-keys="this.defApp"
-            style="border-bottom:0px;lineHeight:55px;"
+            style="border-bottom:0px;line-Height:55px;"
           >
             <a-menu-item v-for="(item) in userInfo.apps" :key="item.code" style="top:0px;" @click="switchApp(item.code)">
               {{ item.name }}
