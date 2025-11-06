@@ -35,10 +35,10 @@
       <s-table ref="table" :columns="columns" :data="loadData" :alert="options.alert" :rowKey="(record) => record.id"
         :rowSelection="options.rowSelection">
         <template slot="operator" v-if="hasPerm('sssbatch:import')">
-          <!-- <a-button @click="handleExportSelected" icon="download" type="primary" style="margin-left: 10px"
+          <a-button @click="handleExportSelected" icon="download" type="primary" style="margin-left: 10px"
             :disabled="selectedRowKeys.length === 0">
-            导出波次总拣单
-          </a-button> -->
+            打印波次总检单
+          </a-button>
           <a-button style="margin-left: 10px" type="danger" :disabled="selectedRowKeys.length < 1"
             v-if="hasPerm('sssbatch:delete')" @click="batchDelete">
             <a-icon type="delete" />批量删除
