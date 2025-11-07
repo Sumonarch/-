@@ -63,6 +63,9 @@
             <a>删除</a>
           </a-popconfirm>
         </span>
+        <span slot="errorMsg" slot-scope="text">
+          <a-tag :color="text ? 'red' : 'cyan'">{{ text || '无' }}</a-tag>
+        </span>
       </s-table>
       <import-form ref="importForm" @ok="handleOk" />
       <edit-form ref="editForm" @ok="handleOk" />
@@ -115,7 +118,12 @@
           {
             title: '线路',
             dataIndex: 'routeLine'
-          }
+          },
+          {
+            title: '错误信息',
+            dataIndex: 'errorMsg',
+            scopedSlots: { customRender: 'errorMsg' }
+          },
         ],
         // 加载数据方法 必须为 Promise 对象
         loadData: parameter => {

@@ -8,9 +8,6 @@
     :footer="null"
   >
     <a-spin :spinning="confirmLoading">
-      <a-button @click="handleExportSelected" icon="download" type="primary" style="margin-left: 10px">
-        导出波次总拣单
-      </a-button>
       <a-table
         ref="table"
         :columns="columns"
@@ -29,6 +26,9 @@
         </span>
         <span slot="orderStatus" slot-scope="text">
           <a-tag :color="orderStatusColor(text)">{{ orderStatusFilter(text) }}</a-tag>
+        </span>
+        <span slot="errorMsg" slot-scope="text">
+          <a-tag :color="text ? 'red' : 'cyan'">{{ text || '无' }}</a-tag>
         </span>
         
         <!-- 嵌套子表格 - 订单明细 -->
@@ -129,7 +129,12 @@ export default {
           title: '完成时间',
           dataIndex: 'completeTime',
           width: 120,
-        }
+        },
+        {
+          title: '错误信息',
+          dataIndex: 'errorMsg',
+          scopedSlots: { customRender: 'errorMsg' }
+        },
       ],
       
       // 子表格列定义 - 订单明细
@@ -155,17 +160,22 @@ export default {
           dataIndex: 'stock',
         },
         {
-          title: '待补货',
-          dataIndex: 'replenishedQuantity',
-        },
-        {
           title: '低价品',
           dataIndex: 'isLowPrice',
           scopedSlots: { customRender: 'isLowPrice' }
         },
         {
+          title: '待补货',
+          dataIndex: 'replenishedQuantity',
+        },
+        {
           title: '已完成播种数量',
           dataIndex: 'completeQuantity',
+        },
+        {
+          title: '错误信息',
+          dataIndex: 'errorMsg',
+          scopedSlots: { customRender: 'errorMsg' }
         },
       ]
     }

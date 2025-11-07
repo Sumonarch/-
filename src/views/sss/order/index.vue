@@ -209,6 +209,12 @@
             width: 140, // 同推单时间，保持格式统一
           },
           {
+            title: '错误信息',
+            dataIndex: 'errorMsg',
+            width: 200,
+            scopedSlots: { customRender: 'errorMsg' }
+          },
+          {
             title: '操作',
             key: 'action',
             width: 150, // 固定操作列宽度，避免按钮挤压
@@ -242,12 +248,7 @@
             title: '库存',
             dataIndex: 'stock',
             width: 80, // 纯数字，窄宽足够
-          },
-          {
-            title: '待补货',
-            dataIndex: 'replenishedQuantity',
-            width: 80, // 数字类，统一窄宽
-          },
+          }, 
           {
             title: '低价品',
             dataIndex: 'isLowPrice',
@@ -255,9 +256,20 @@
             width: 80, // 布尔值显示，窄宽
           },
           {
+            title: '待补货',
+            dataIndex: 'replenishedQuantity',
+            width: 80, // 数字类，统一窄宽
+          },
+          {
             title: '已完成播种数量',
             dataIndex: 'completeQuantity',
             width: 120, // 列名较长，需分配足够宽度避免换行
+          },
+          {
+            title: '错误信息',
+            dataIndex: 'errorMsg',
+            width: 200,
+            scopedSlots: { customRender: 'errorMsg' }
           },
         ]
       }
