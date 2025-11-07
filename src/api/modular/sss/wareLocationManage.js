@@ -68,3 +68,14 @@ export function sssWareLocationExportSelected(parameter) {
     responseType: 'blob'
   })
 }
+
+/**
+ * 编辑
+ */
+export function sssWareLocationEdit (parameter) {
+  return axios({
+    url: '/sssWareLocation/edit',
+    method: 'post',
+    data: parameter
+  })
+}
