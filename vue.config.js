@@ -31,10 +31,16 @@ const assetsCDN = {
 
     //替换成国内字节跳动的CDN
     // 替换为字节 CDN 链接
-    '//unpkg.byted-static.com/vue/2.6.10/dist/vue.min.js',
-    '//unpkg.byted-static.com/vue-router/3.1.3/dist/vue-router.min.js',
-    '//unpkg.byted-static.com/vuex/3.1.1/dist/vuex.min.js',
-    '//unpkg.byted-static.com/axios/0.19.0/dist/axios.min.js'
+    // '//unpkg.byted-static.com/vue/2.6.10/dist/vue.min.js',
+    // '//unpkg.byted-static.com/vue-router/3.1.3/dist/vue-router.min.js',
+    // '//unpkg.byted-static.com/vuex/3.1.1/dist/vuex.min.js',
+    // '//unpkg.byted-static.com/axios/0.19.0/dist/axios.min.js'
+
+    //替换为本地
+     '/js/axios.min.js', 
+      '/js/vue.min.js',
+      '/js/vue-router.min.js',
+      '/js/vuex.min.js'
   ]
 }
 
