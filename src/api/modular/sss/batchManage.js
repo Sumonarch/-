@@ -45,13 +45,24 @@ export function sssBatchDelete (parameter) {
 }
 
 /**
- * 导出选中
+ *打印功能
  */
-export function sssBatchExport(parameter) {
+export function getPrintData (parameter) {
   return axios({
-    url: '/sssBatch/Export',
-    method: 'post',
-    data: parameter,
-    responseType: 'blob'
+    url: '/sssBatch/printData',
+    method: 'get',
+    params: parameter
   })
 }
+
+/**
+ * 导出选中
+ */
+// export function sssBatchExport(parameter) {
+//   return axios({
+//     url: '/sssBatch/Export',
+//     method: 'post',
+//     data: parameter,
+//     responseType: 'blob'
+//   })
+// }

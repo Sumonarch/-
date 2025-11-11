@@ -289,27 +289,6 @@ export default {
       this.pagination.current = 1
       this.pagination.total = 0
     },
-
-    /**
-     * 导出
-     */
-    async handleExportSelected() {
-      this.$message.warning('正在努力开发中~~~')
-      // if (this.selectedRowKeys.length === 0) {
-      //   this.$message.warning('请先选择要导出的数据')
-      //   return
-      // }
-      // this.loading = true
-      // try {
-      //   const paramIds = this.selectedRowKeys.map(d => ({ id: d }))
-      //   const response = await sssBatchExportSelected(paramIds)
-      //   this.downloadFile(response, `选中订单数据_${new Date().toLocaleString('zh-CN').replace(/[^\d]/g, '')}.xlsx`)
-      // } catch (error) {
-      //   this.$message.error('导出失败：' + error.message)
-      // } finally {
-      //   this.loading = false
-      // }
-    },
   }
 }
 </script>

@@ -24,8 +24,11 @@
               :wrapperCol="wrapperCol"
               has-feedback
             >
-              <a-select v-model="queryParam.status" allow-clear placeholder="请选择波次优先级">
-                <a-select-option v-for="item in priority" :key="item.code" :value="item.code">
+              <a-select 
+                v-decorator="['priority', {
+                  rules: [{required: true, message: '请选择波次优先级!'}]
+                }]"  allow-clear placeholder="请选择波次优先级">
+                <a-select-option v-for="item in priorityList" :key="item.code" :value="item.code">
                   {{ item.value }}
                 </a-select-option>
               </a-select>
@@ -44,7 +47,7 @@ import { sysDictTypeDropDown } from '@/api/modular/system/dictManage'
 export default {
   data () {
     return {
-      priority: [], // 波次优先级
+      priorityList: [], // 波次优先级
       labelCol: {
         xs: { span: 24 },
         sm: { span: 6 }
@@ -79,7 +82,7 @@ export default {
      */
     sysDictTypeDropDown () {
       sysDictTypeDropDown({ code: 'sss_batch_priority' }).then((res) => {
-        this.priority = res.data
+        this.priorityList = res.data
       })
     },
 

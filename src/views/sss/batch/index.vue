@@ -1,5 +1,8 @@
 <template>
   <div>
+    <!-- 打印容器 (默认隐藏) -->
+    <div id="printContainer" style="display: none;"></div>
+
     <x-card v-if="hasPerm('sssbatch:page')">
       <div slot="content" class="table-page-search-wrapper">
         <a-form layout="inline">
@@ -35,7 +38,7 @@
       <s-table ref="table" :columns="columns" :data="loadData" :alert="options.alert" :rowKey="(record) => record.id"
         :rowSelection="options.rowSelection">
         <template slot="operator" v-if="hasPerm('sssbatch:import')">
-          <a-button @click="handleExportSelected" icon="download" type="primary" style="margin-left: 10px"
+          <a-button @click="handlePrintPickingList" icon="printer" type="primary" style="margin-left: 10px"
             :disabled="selectedRowKeys.length === 0">
             打印波次总检单
           </a-button>
@@ -70,237 +73,441 @@
 </template>
 
 <script>
-import { STable, XCard} from '@/components'
-import { sssBatchPage, sssBatchDelete } from '@/api/modular/sss/batchManage'
-import { sysDictTypeDropDown } from '@/api/modular/system/dictManage'
-import detailForm from './detailForm'
-import editForm from './editForm'
-import moment from 'moment'; // 导入 moment
+  import { STable, XCard } from '@/components'
+  import { sssBatchPage, sssBatchDelete, getPrintData } from '@/api/modular/sss/batchManage'
+  import { sysDictTypeDropDown } from '@/api/modular/system/dictManage'
+  import detailForm from './detailForm'
+  import editForm from './editForm'
+  import moment from 'moment'; // 导入 moment
+  import JsBarcode from 'jsbarcode';
 
-export default {
-  components: {
-    XCard,
-    STable,
-    editForm,
-    detailForm,
-  },
+  export default {
+    components: {
+      XCard,
+      STable,
+      editForm,
+      detailForm,
+    },
 
-  data() {
-    return {
-      batchStatus: [], // 订单状态
-      batchPriority: [], // 优先级
-      dateRange: [], // 时间范围
-      queryParam: {},
-      loading: false,
-      
-      // 主表列定义
-      columns: [
-        {
-          title: '波次号',
-          dataIndex: 'batchCode',
+    data() {
+      return {
+        batchStatus: [], // 订单状态
+        batchPriority: [], // 优先级
+        dateRange: [], // 时间范围
+        queryParam: {},
+        loading: false,
+
+        // 主表列定义
+        columns: [
+          {
+            title: '波次号',
+            dataIndex: 'batchCode',
+          },
+          {
+            title: '优先级',
+            dataIndex: 'priority',
+            scopedSlots: { customRender: 'batchPriority' }
+          },
+          {
+            title: '波次状态',
+            dataIndex: 'batchStatus',
+            scopedSlots: { customRender: 'batchStatus' }
+          },
+          {
+            title: '创建时间',
+            dataIndex: 'createdTime',
+          },
+          {
+            title: '完成时间',
+            dataIndex: 'completeTime',
+          },
+          {
+            title: '操作',
+            key: 'action',
+            width: 180,
+            scopedSlots: { customRender: 'action' }
+          }
+        ],
+        // 加载数据方法 必须为 Promise 对象
+        loadData: parameter => {
+          return sssBatchPage(Object.assign(parameter, this.queryParam)).then((res) => {
+            return res.data
+          })
         },
-        {
-          title: '优先级',
-          dataIndex: 'priority',
-          scopedSlots: { customRender: 'batchPriority' }
-        },
-        {
-          title: '波次状态',
-          dataIndex: 'batchStatus',
-          scopedSlots: { customRender: 'batchStatus' }
-        },
-        {
-          title: '创建时间',
-          dataIndex: 'createdTime',
-        },
-        {
-          title: '完成时间',
-          dataIndex: 'completeTime',
-        },
-        {
-          title: '操作',
-          key: 'action',
-          width: 180,
-          scopedSlots: { customRender: 'action' }
+        selectedRowKeys: [],
+        selectedRows: [],
+        options: {
+          alert: { show: true, clear: () => { this.selectedRowKeys = [] } },
+          rowSelection: {
+            selectedRowKeys: this.selectedRowKeys,
+            onChange: this.onSelectChange
+          }
         }
-      ],
-      // 加载数据方法 必须为 Promise 对象
-      loadData: parameter => {
-        return sssBatchPage(Object.assign(parameter, this.queryParam)).then((res) => {
-          return res.data
+      }
+    },
+
+    created() {
+      this.sysDictTypeDropDown()
+      //this.initDateRange()
+    },
+
+    methods: {
+      //初始化日期
+      initDateRange() {
+        // 初始化默认日期：当前日期 00:00:00 至 23:59:59（使用 moment 对象）
+        const today = moment(); // 获取当前日期的 moment 对象
+        const start = today.clone().startOf('day'); // 当天 00:00:00
+        const end = today.clone().endOf('day'); // 当天 23:59:59
+        // 给 range-picker 绑定 moment 对象数组（核心修复）
+        this.dateRange = [start, end];
+        // 设置查询参数（格式化为字符串，保持与后端一致）
+        this.queryParam.CreatedTime = start.format('YYYY-MM-DD HH:mm:ss');
+        this.queryParam.CompletedTime = end.format('YYYY-MM-DD HH:mm:ss');
+      },
+      /**
+       * 日期范围变更
+       */
+      onDateChange(date, dateString) {
+        this.queryParam.CreatedTime = dateString[0] ? dateString[0] + ' 00:00:00' : null
+        this.queryParam.CompletedTime = dateString[1] ? dateString[1] + ' 23:59:59' : null
+      },
+
+      /**
+       * 获取字典数据
+       */
+      sysDictTypeDropDown() {
+        sysDictTypeDropDown({ code: 'sss_batch_status' }).then((res) => {
+          this.batchStatus = res.data
+        })
+        sysDictTypeDropDown({ code: 'sss_batch_priority' }).then((res) => {
+          this.batchPriority = res.data
         })
       },
-      selectedRowKeys: [],
-      selectedRows: [],
-      options: {
-        alert: { show: true, clear: () => { this.selectedRowKeys = [] } },
-        rowSelection: {
-          selectedRowKeys: this.selectedRowKeys,
-          onChange: this.onSelectChange
+      batchStatusFilter(value) {
+        const values = this.batchStatus.filter(item => item.code == value)
+        if (values.length > 0) {
+          return values[0].value
         }
+      },
+      batchStatusColor(value) {
+        const values = this.batchStatus.filter(item => item.code == value)
+        if (values.length > 0) {
+          return values[0].color
+        }
+      },
+      batchPriorityFilter(value) {
+        const values = this.batchPriority.filter(item => item.code == value)
+        if (values.length > 0) {
+          return values[0].value
+        }
+      },
+      batchPriorityColor(value) {
+        const values = this.batchPriority.filter(item => item.code == value)
+        if (values.length > 0) {
+          return values[0].color
+        }
+      },
+      /**
+        * 打印数据
+        */
+      handlePrintPickingList() {
+        if (this.selectedRowKeys.length === 0) {
+          this.$message.warning('请选择一个波次进行打印');
+          return;
+        }
+        if (this.selectedRowKeys.length > 1) {
+          this.$message.warning('一次只能打印一个波次，请仅选择一个波次');
+          return;
+        }
+        this.loading = true;
+        const batchCode = this.selectedRows[0].batchCode;
+        // 获取打印数据
+        getPrintData({ batchCode: batchCode }).then((res) => {
+          if (res.success) {
+            const printData = res.data;
+            // 生成打印用HTML
+            this.generatePrintHtml(printData);
+            // 生成条形码
+            this.generateBarcode(batchCode);
+            setTimeout(() => {
+              window.print();
+              this.loading = false;
+            }, 200);
+            // 打印完成后，移除打印容器
+            setTimeout(() => {
+              const printContainer = document.getElementById('printContainer');
+              if (printContainer) {
+                printContainer.remove();
+              }
+            }, 200);
+          } else {
+            this.$message.error('获取打印数据失败：' + res.message)
+          }
+        }).catch((err) => {
+          this.$message.error('获取打印数据错误：' + err.message)
+        }).finally(() => {
+          this.loading = false;
+        })
+      },
+
+      /**
+      * 生成打印用HTML（移入methods内部）
+      */
+      generatePrintHtml(data) {
+        const printContainer = document.getElementById('printContainer') || document.createElement('div');
+        printContainer.id = 'printContainer';
+        printContainer.style.display = 'none';
+        document.body.appendChild(printContainer);
+
+        // 构建打印内容（优化字段映射和结构）
+        printContainer.innerHTML = `
+          <div class="print-wrapper">
+            <h2 style="text-align: center;">波次总检单</h2>
+            <div class="print-header">
+              <p style="font-size: 20px;"><strong>波次号:</strong> ${data.batch.batchCode || '-'}</p>
+              <div class="barcode-container">
+                <canvas id="batchBarcode"></canvas>
+              </div>
+              <div class="stats">
+                <p><strong>创建时间:</strong> ${data.batch.createdTime ? moment(data.batch.createdTime).format('YYYY-MM-DD HH:mm') : '-'}</p>
+                <p><strong>订单总数：</strong>${data.batch.orderCount || 0}</p>
+                <p><strong>商品总数量：</strong>${data.batch.total || 0}</p>
+              </div>
+            </div>
+
+            <div class="print-details">
+              <h3>总拣单明细：</h3>
+              ${data.orderList.map(order => `
+                <div class="location-group">
+                  <h4 class="location-title">库位名称：${order.locationName || ''}</h4>
+                  <table class="product-table">
+                    <thead>
+                      <tr>
+                        <th>商品条码</th>
+                        <th>商品名称</th>
+                        <th>箱规</th>
+                        <th>待拣箱数</th>
+                        <th>待拣件数</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>${order.productBarcode || '-'}</td>
+                        <td>${order.productName || '-'}</td>
+                        <td>${order.boxSpec || '-'}</td>
+                        <td>${order.pendingBoxes || 0}</td>
+                        <td>${order.pendingPieces || 0}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      },
+
+      /**
+       * 生成条形码
+       */
+      generateBarcode(code) {
+        this.$nextTick(() => {
+          const canvas = document.getElementById('batchBarcode');
+          if (canvas && code) {
+            JsBarcode(canvas, code, {
+              format: 'CODE128',
+              width: 3,      // 加粗
+              height: 70,
+              displayValue: true,
+              fontSize: 14,
+              fontOptions: 'bold',
+              margin: 10
+            });
+          }
+        });
+      },
+
+      /**
+       * 单个删除
+       */
+      singleDelete(record) {
+        const param = [{ 'id': record.id }]
+        this.sssBatchDelete(param)
+      },
+
+      /**
+       * 批量删除
+       */
+      batchDelete() {
+        const paramIds = this.selectedRowKeys.map((d) => ({ 'id': d }))
+        this.sssBatchDelete(paramIds)
+      },
+
+      /**
+       * 删除
+       */
+      sssBatchDelete(param) {
+        this.loading = true
+        sssBatchDelete(param).then((res) => {
+          if (res.success) {
+            this.$message.success('删除成功')
+            this.selectedRowKeys = []
+            this.handleOk()
+          } else {
+            this.$message.error('删除失败：' + res.message)
+          }
+        }).catch((err) => {
+          this.$message.error('删除错误：' + err.message)
+        }).finally(() => {
+          this.loading = false
+        })
+      },
+
+      handleOk() {
+        this.$refs.table.refresh()
+      },
+      resetQuery() {
+        this.queryParam = {}
+        this.dateRange = []
+        this.selectedRowKeys = []
+        this.initDateRange()
+        this.$refs.table.refresh()
+      },
+      onSelectChange(selectedRowKeys, selectedRows) {
+        this.selectedRowKeys = selectedRowKeys
+        this.selectedRows = selectedRows
       }
     }
-  },
 
-  created() {
-    this.sysDictTypeDropDown()
-    //this.initDateRange()
-  },
-
-  methods: {
-    //初始化日期
-    initDateRange() {
-      // 初始化默认日期：当前日期 00:00:00 至 23:59:59（使用 moment 对象）
-      const today = moment(); // 获取当前日期的 moment 对象
-      const start = today.clone().startOf('day'); // 当天 00:00:00
-      const end = today.clone().endOf('day'); // 当天 23:59:59
-      // 给 range-picker 绑定 moment 对象数组（核心修复）
-      this.dateRange = [start, end];
-      // 设置查询参数（格式化为字符串，保持与后端一致）
-      this.queryParam.CreatedTime = start.format('YYYY-MM-DD HH:mm:ss');
-      this.queryParam.CompletedTime = end.format('YYYY-MM-DD HH:mm:ss');
-    },
-    /**
-     * 日期范围变更
-     */
-    onDateChange(date, dateString) {
-      this.queryParam.CreatedTime = dateString[0] ? dateString[0] + ' 00:00:00' : null
-      this.queryParam.CompletedTime = dateString[1] ? dateString[1] + ' 23:59:59' : null
-    },
-
-    /**
-     * 获取字典数据
-     */
-    sysDictTypeDropDown () {
-      sysDictTypeDropDown({ code: 'sss_batch_status' }).then((res) => {
-        this.batchStatus = res.data
-      })
-      sysDictTypeDropDown({ code: 'sss_batch_priority' }).then((res) => {
-        this.batchPriority = res.data
-      })
-    },
-    batchStatusFilter(value) {
-      const values = this.batchStatus.filter(item => item.code == value)
-      if (values.length > 0) {
-        return values[0].value
-      }
-    },
-    batchStatusColor(value){
-      const values = this.batchStatus.filter(item => item.code == value)
-      if (values.length > 0) {
-        return values[0].color
-      }
-    },
-    batchPriorityFilter(value) {
-      const values = this.batchPriority.filter(item => item.code == value)
-      if (values.length > 0) {
-        return values[0].value
-      }
-    },
-    batchPriorityColor(value){
-      const values = this.batchPriority.filter(item => item.code == value)
-      if (values.length > 0) {
-        return values[0].color
-      }
-    },
-
-    /**
-     * 导出
-     */
-    // async handleExportSelected() {
-    //   this.$message.warning('正在努力开发中~~~')
-    //   // if (this.selectedRowKeys.length === 0) {
-    //   //   this.$message.warning('请先选择要导出的数据')
-    //   //   return
-    //   // }
-    //   // this.loading = true
-    //   // try {
-    //   //   const paramIds = this.selectedRowKeys.map(d => ({ id: d }))
-    //   //   const response = await sssBatchExportSelected(paramIds)
-    //   //   this.downloadFile(response, `选中订单数据_${new Date().toLocaleString('zh-CN').replace(/[^\d]/g, '')}.xlsx`)
-    //   // } catch (error) {
-    //   //   this.$message.error('导出失败：' + error.message)
-    //   // } finally {
-    //   //   this.loading = false
-    //   // }
-    // },
-
-    /**
-     * 下载文件通用方法
-     */
-    downloadFile(response, fileName) {
-      const blob = new Blob([response.data], {
-        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-      })
-      const url = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = url
-      link.download = fileName
-      link.click()
-      URL.revokeObjectURL(url)
-      this.$message.success('导出成功')
-    },
-
-    /**
-     * 单个删除
-     */
-    singleDelete(record) {
-      const param = [{ 'id': record.id }]
-      this.sssBatchDelete(param)
-    },
-
-    /**
-     * 批量删除
-     */
-    batchDelete() {
-      const paramIds = this.selectedRowKeys.map((d) => ({ 'id': d }))
-      this.sssBatchDelete(paramIds)
-    },
-
-    /**
-     * 删除
-     */
-    sssBatchDelete(param) {
-      this.loading = true
-      sssBatchDelete(param).then((res) => {
-        if (res.success) {
-          this.$message.success('删除成功')
-          this.selectedRowKeys = []
-          this.handleOk()
-        } else {
-          this.$message.error('删除失败：' + res.message)
-        }
-      }).catch((err) => {
-        this.$message.error('删除错误：' + err.message)
-      }).finally(() => {
-        this.loading = false
-      })
-    },
-
-    handleOk () {
-      this.$refs.table.refresh()
-    },
-    resetQuery () {
-      this.queryParam = {}
-      this.dateRange = []
-      this.selectedRowKeys = []
-      this.initDateRange()
-      this.$refs.table.refresh()
-    },
-    onSelectChange(selectedRowKeys, selectedRows) {
-      this.selectedRowKeys = selectedRowKeys
-      this.selectedRows = selectedRows
-    }
   }
-}
 </script>
 
 <style lang="less">
   .table-page-search-wrapper {
     margin-bottom: 16px;
   }
-  
+
   .table-operation {
     margin-right: 8px;
+  }
+
+  @media print {
+
+    html,
+    body {
+      height: auto;
+      margin: 0;
+    }
+
+    @page {
+      margin: 0.5cm;
+      size: A4;
+
+      /* 底部页码样式 */
+      @bottom-center {
+        content: "第 " counter(page) " 页，共 " counter(pages) " 页";
+        font-family: "SimSun", "Microsoft YaHei", serif;
+        font-size: 14px;
+        color: #333;
+      }
+    }
+
+    .ant-layout,
+    .table-page-search-wrapper,
+    .s-table,
+    .ant-card-actions,
+    .ant-card-head,
+    .ant-card-body> :not(#printContainer) {
+      display: none !important;
+    }
+
+    #printContainer {
+      display: block !important;
+      width: 100%;
+      padding: 0;
+      margin: 0;
+    }
+
+    .print-wrapper {
+      font-family: "SimSun", "Microsoft YaHei", serif;
+      font-size: 15px;
+      font-weight: 600;
+      color: #000;
+    }
+
+    .product-table {
+      width: 100%;
+      border-collapse: collapse !important;
+    }
+
+    .product-table th,
+    .product-table td {
+      border: 2px solid #000 !important;
+      padding: 8px 10px !important;
+      font-weight: 600;
+    }
+
+    .location-group {
+      page-break-inside: avoid !important;
+      margin-bottom: 20px;
+    }
+
+    .location-title {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    /* 标题样式（对应HTML中的h2） */
+    .print-wrapper h2 {
+      text-align: center;
+      font-size: 18px;
+      font-weight: bold;
+      margin: 10px 0 20px;
+    }
+
+    /* 头部区域样式 */
+    .print-header {
+      margin-bottom: 20px;
+      padding-bottom: 15px;
+      border-bottom: 3px solid #333;
+      /* 加粗顶部边框 */
+    }
+
+    .print-header p {
+      font-size: 16px;
+      margin: 5px 0;
+    }
+
+    /* 条形码容器样式 */
+    .barcode-container {
+      margin: 15px 0;
+      text-align: center;
+      /* 条形码居中 */
+    }
+
+    /* 统计信息样式 */
+    .stats {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      margin-top: 15px;
+    }
+
+    .stats p {
+      font-size: 18px;
+      margin: 0 10px 5px 0;
+    }
+
+    /* 明细标题样式（对应HTML中的h3） */
+    .print-details h3 {
+      font-size: 18px;
+      font-weight: bold;
+      margin: 20px 0 15px;
+      text-align: center;
+      padding-bottom: 5px;
+    }
+
   }
 </style>
