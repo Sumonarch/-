@@ -5,6 +5,11 @@
         <a-form layout="inline">
           <a-row :gutter="48">
             <a-col :md="8" :sm="24">
+              <a-form-item label="库位名称">
+                <a-input v-model="queryParam.locationName" allow-clear placeholder="请输入库位名称" />
+              </a-form-item>
+            </a-col>
+            <a-col :md="8" :sm="24">
               <a-form-item label="商品名称">
                 <a-input v-model="queryParam.name" allow-clear placeholder="请输入商品名称" />
               </a-form-item>
@@ -46,6 +51,8 @@
           </a-button>
         </template>
         <span slot="action" slot-scope="text, record">
+          <a v-if="hasPerm('ssswarelocation:edit')" @click="$refs.editForm.edit(record)">编辑</a>
+          <a-divider type="vertical" v-if="hasPerm('ssswarelocation:edit') & hasPerm('ssswarelocation:delete')" />
           <a-popconfirm v-if="hasPerm('ssswarelocation:delete')" placement="topRight" title="确认删除？"
             @confirm="() => singleDelete(record)">
             <a>删除</a>
@@ -55,6 +62,7 @@
           <a-tag :color="text ? 'red' : 'cyan'">{{ text || '无' }}</a-tag>
         </span>
       </s-table>
+      <edit-form ref="editForm" @ok="handleOk" />
       <import-form ref="importForm" @ok="handleOk" />
     </a-card>
   </div>
@@ -64,12 +72,14 @@
   import { STable, XCard, XDown } from '@/components'
   import { sssWareLocationPage, sssWareLocationDelete, sssWareLocationExport, sssWareLocationExportSelected } from '@/api/modular/sss/wareLocationManage'
   import importForm from './importForm'
+  import editForm from './editForm'
 
   export default {
     components: {
       XDown,
       XCard,
       STable,
+      editForm,
       importForm,
     },
 

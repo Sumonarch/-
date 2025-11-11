@@ -104,7 +104,7 @@
           const ec = res.headers['x-error-count']
 
           if (ec && parseInt(ec) > 0) {
-            this.$message.warning(`导入完成 ${sc} 条订单，${ec} 条数据导入失败`)
+            this.$message.warning(`导入完成 ${sc} 条订单，${ec} 条数据有错误`)
             this.downloadErrorFile(blob) // 直接传 blob
           } else {
             this.$message.success(`导入完成 ${sc} 条订单`)

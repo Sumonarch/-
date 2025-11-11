@@ -90,6 +90,17 @@
           <span slot="orderStatus" slot-scope="text">
             <a-tag :color="orderStatusColor(text)">{{ orderStatusFilter(text) }}</a-tag>
           </span>
+          <span slot="errorMsg" slot-scope="text,record">
+            <div 
+              :style="{ 
+                color: hasChildError(record) ? 'red' : (text ? 'red' : 'black'),
+                cursor: hasChildError(record) ? 'pointer' : 'default'  // 有子项错误时显示指针，提示可展开
+              }"
+            >
+              <!-- 优先级：子项有错误 → 显示“展开查看”；否则 → 显示父项自身错误或“无” -->
+              {{ hasChildError(record) ? '展开查看' : (text || '无') }}
+            </div>
+          </span>
 
           <!-- 嵌套子表格 - 订单详情 -->
           <template slot="expandedRowRender" slot-scope="record">
@@ -97,7 +108,9 @@
               <span slot="isLowPrice" slot-scope="text">
                 <a-badge :status="text ? 'success' : 'default'" :text="text ? '是' : '否'" />
               </span>
-
+              <span slot="errorMsg" slot-scope="text">
+                <div :style="{ color: text ? 'red' : 'black' }">{{ text || '无' }}</div>
+              </span>
             </a-table>
           </template>
         </a-table>
@@ -141,6 +154,12 @@
 
         // 主表列定义
         columns: [
+          {
+            title: '错误信息',
+            dataIndex: 'errorMsg',
+            width: 200,
+            scopedSlots: { customRender: 'errorMsg' }
+          },
           {
             title: '分拣单号',
             dataIndex: 'sortingNo',
@@ -209,12 +228,6 @@
             width: 140, // 同推单时间，保持格式统一
           },
           {
-            title: '错误信息',
-            dataIndex: 'errorMsg',
-            width: 200,
-            scopedSlots: { customRender: 'errorMsg' }
-          },
-          {
             title: '操作',
             key: 'action',
             width: 150, // 固定操作列宽度，避免按钮挤压
@@ -224,6 +237,12 @@
 
         // 子表格列定义 - 订单详情
         innerColumns: [
+          {
+            title: '错误信息',
+            dataIndex: 'errorMsg',
+            width: 130,
+            scopedSlots: { customRender: 'errorMsg' }
+          },
           {
             title: '货道号',
             dataIndex: 'channelNo',
@@ -265,12 +284,6 @@
             dataIndex: 'completeQuantity',
             width: 120, // 列名较长，需分配足够宽度避免换行
           },
-          {
-            title: '错误信息',
-            dataIndex: 'errorMsg',
-            width: 200,
-            scopedSlots: { customRender: 'errorMsg' }
-          },
         ]
       }
     },
@@ -287,6 +300,22 @@
     },
 
     methods: {
+      /**
+       * 判断当前父项的子项是否存在错误信息
+       * @param {Object} parentRecord 父项记录
+       * @returns {boolean} 是否有子项存在错误
+       */
+      hasChildError(parentRecord) {
+        // 防止子项数据不存在导致的报错
+        if (!parentRecord?.orderDetails || parentRecord.orderDetails.length === 0) {
+          return false;
+        }
+        // 检查是否有任意子项的errorMsg不为空
+        return parentRecord.orderDetails.some(child => 
+          child.errorMsg && child.errorMsg.trim() !== ''
+        );
+      },
+
       // 统一加载数据
       async loadTableData(pager = { current: 1, pageSize: 10 }) {
         this.loading = true

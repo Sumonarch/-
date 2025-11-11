@@ -27,8 +27,16 @@
         <span slot="orderStatus" slot-scope="text">
           <a-tag :color="orderStatusColor(text)">{{ orderStatusFilter(text) }}</a-tag>
         </span>
-        <span slot="errorMsg" slot-scope="text">
-          <a-tag :color="text ? 'red' : 'cyan'">{{ text || '无' }}</a-tag>
+        <span slot="errorMsg" slot-scope="text,record">
+          <div 
+            :style="{ 
+              color: hasChildError(record) ? 'red' : (text ? 'red' : 'black'),
+              cursor: hasChildError(record) ? 'pointer' : 'default'  // 有子项错误时显示指针，提示可展开
+            }"
+          >
+            <!-- 优先级：子项有错误 → 显示“展开查看”；否则 → 显示父项自身错误或“无” -->
+            {{ hasChildError(record) ? '展开查看' : (text || '无') }}
+          </div>
         </span>
         
         <!-- 嵌套子表格 - 订单明细 -->
@@ -42,6 +50,9 @@
           >
             <span slot="isLowPrice" slot-scope="text">
               <a-badge :status="text ? 'success' : 'default'" :text="text ? '是' : '否'" />
+            </span>
+            <span slot="errorMsg" slot-scope="text">
+              <div :style="{ color: text ? 'red' : 'black' }">{{ text || '无' }}</div>
             </span>
           </a-table>
         </template>
@@ -75,6 +86,12 @@ export default {
 
       // 主表列定义 - 订单列表
       columns: [
+        {
+          title: '错误信息',
+          dataIndex: 'errorMsg',
+          width: 200,
+          scopedSlots: { customRender: 'errorMsg' }
+        },
         {
           title: '分拣单号',
           dataIndex: 'sortingNo',
@@ -130,15 +147,16 @@ export default {
           dataIndex: 'completeTime',
           width: 120,
         },
-        {
-          title: '错误信息',
-          dataIndex: 'errorMsg',
-          scopedSlots: { customRender: 'errorMsg' }
-        },
       ],
       
       // 子表格列定义 - 订单明细
       innerColumns: [
+        {
+          title: '错误信息',
+          dataIndex: 'errorMsg',
+          width: 180,
+          scopedSlots: { customRender: 'errorMsg' }
+        },
         {
           title: '货道号',
           dataIndex: 'channelNo',
@@ -172,11 +190,6 @@ export default {
           title: '已完成播种数量',
           dataIndex: 'completeQuantity',
         },
-        {
-          title: '错误信息',
-          dataIndex: 'errorMsg',
-          scopedSlots: { customRender: 'errorMsg' }
-        },
       ]
     }
   },
@@ -190,6 +203,22 @@ export default {
       this.batchId = batchId// 保存传递过来的详情数据
       this.sysDictTypeDropDown()
       this.loadData() // 移除参数，使用实例的this.details
+    },
+
+    /**
+     * 判断当前父项的子项是否存在错误信息
+     * @param {Object} parentRecord 父项记录
+     * @returns {boolean} 是否有子项存在错误
+     */
+    hasChildError(parentRecord) {
+      // 防止子项数据不存在导致的报错
+      if (!parentRecord?.orderDetails || parentRecord.orderDetails.length === 0) {
+        return false;
+      }
+      // 检查是否有任意子项的errorMsg不为空
+      return parentRecord.orderDetails.some(child => 
+        child.errorMsg && child.errorMsg.trim() !== ''
+      );
     },
 
     /**

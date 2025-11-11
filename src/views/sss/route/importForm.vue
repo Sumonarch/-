@@ -104,10 +104,10 @@
           const ec = res.headers['x-error-count']
 
           if (ec && parseInt(ec) > 0) {
-            this.$message.warning(`导入完成，成功 ${sc} 条，失败 ${ec} 条`)
+            this.$message.warning(`导入完成 ${sc} 条线路，${ec} 条数据有错误`)
             this.downloadErrorFile(blob) // 直接传 blob
           } else {
-            this.$message.success(`导入成功，共 ${sc} 条数据`)
+            this.$message.success(`导入成功 ${sc} 条线路`)
           }
         }
         this.confirmLoading = false
