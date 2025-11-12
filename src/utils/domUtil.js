@@ -16,4 +16,4 @@ export const setDocumentTitle = function (title) {
   }
 }
 
-export const domTitle = 'GINNEE-WCS'
+export const domTitle = '分拣系统'

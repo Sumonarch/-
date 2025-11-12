@@ -111,6 +111,9 @@
               <span slot="errorMsg" slot-scope="text">
                 <div :style="{ color: text ? 'red' : 'black' }">{{ text || '无' }}</div>
               </span>
+              <span slot="action" slot-scope="text">
+                <a  @click="handleSowingDetail(record.sowingDetails)">播种明细</a>
+              </span>
             </a-table>
           </template>
         </a-table>
@@ -119,6 +122,27 @@
 
       <import-form ref="importForm" @ok="handleOk" />
     </a-card>
+
+    <!-- 播种明细抽屉 -->
+      <a-drawer
+        title="播种明细"
+        :width="800"
+        placement="right"
+        :closable="false"
+        :visible="sowingDetailVisible"
+        @close="onSowingDetailClose"
+      >
+        <a-table 
+          bordered 
+          :columns="sowingDetailColumns" 
+          :data-source="sowingDetails"
+          :pagination="false"
+        >
+          <span slot="confirmTime" slot-scope="text">
+            {{ text ? moment(text).format('YYYY-MM-DD HH:mm:ss') : '无' }}
+          </span>
+        </a-table>
+      </a-drawer>
   </div>
 </template>
 
@@ -137,6 +161,9 @@
 
     data() {
       return {
+        // 播种明细相关
+        sowingDetailVisible: false,
+        sowingDetails: [],
         pagination: {
           current: 1,
           pageSize: 10,
@@ -284,6 +311,28 @@
             dataIndex: 'completeQuantity',
             width: 120, // 列名较长，需分配足够宽度避免换行
           },
+          {
+            title: '操作',
+            width: 100, 
+            dataIndex: 'action',
+            scopedSlots: { customRender: 'action' }
+          },
+        ],
+
+        // 播种明细列定义
+        sowingDetailColumns: [
+          {
+            title: '序号',
+            customRender: (text, record, index) => index + 1
+          },
+          { title: '订单明细ID', dataIndex: 'sssOrderDetailId' },
+          { title: '播种投入数量', dataIndex: 'inputQuantity' },
+          {
+            title: '确认时间',
+            dataIndex: 'confirmTime',
+            scopedSlots: { customRender: 'confirmTime' }
+          },
+          { title: '扫描的条码', dataIndex: 'scanProductBarcode' }
         ]
       }
     },
@@ -488,6 +537,16 @@
       onSelectChange(selectedRowKeys) {
         this.selectedRowKeys = selectedRowKeys
       },
+      // 打开播种明细抽屉
+      handleSowingDetail(sowingDetails) {
+        this.sowingDetails = sowingDetails || []
+        this.sowingDetailVisible = true
+      },
+      // 关闭播种明细抽屉
+      onSowingDetailClose() {
+        this.sowingDetailVisible = false
+        this.sowingDetails = []
+      }
     }
   }
 </script>
