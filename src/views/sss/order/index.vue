@@ -19,8 +19,8 @@
               </a-form-item>
             </a-col>
             <a-col :md="8" :sm="24">
-              <a-form-item label="分拣单号">
-                <a-input v-model="queryParam.sortingNo" allow-clear placeholder="请输入分拣单号" />
+              <a-form-item label="波次号">
+                <a-input v-model="queryParam.batchCode allow-clear placeholder="请输入波次号" />
               </a-form-item>
             </a-col>
             <a-col :md="8" :sm="24">
@@ -169,7 +169,7 @@
           pageSize: 10,
           total: 0,
           showSizeChanger: true,
-          pageSizeOptions: ['10', '20', '50'],
+          pageSizeOptions: ['10', '50', '100'],
           showTotal: total => `共 ${total} 条`
         },
         orderStatus: [], // 订单状态
@@ -186,6 +186,11 @@
             dataIndex: 'errorMsg',
             width: 200,
             scopedSlots: { customRender: 'errorMsg' }
+          },
+          {
+            title: '波次号',
+            dataIndex: 'batch.batchCode',
+            width: 120,
           },
           {
             title: '分拣单号',
@@ -243,11 +248,6 @@
             dataIndex: 'orderStatus',
             scopedSlots: { customRender: 'orderStatus' },
             width: 110, // 标签类显示，预留标签间距
-          },
-          {
-            title: '波次号',
-            dataIndex: 'batch.batchCode',
-            width: 120,
           },
           {
             title: '完成时间',

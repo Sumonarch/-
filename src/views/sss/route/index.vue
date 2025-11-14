@@ -15,8 +15,8 @@
               </a-form-item>
             </a-col>
             <a-col :md="8" :sm="24">
-              <a-form-item label="三方设备号">
-                <a-input v-model="queryParam.thirdPartyDeviceNo" allow-clear placeholder="请输入三方设备号" />
+              <a-form-item label="线路">
+                <a-input-number :min="0" v-model="queryParam.routeLine" allow-clear placeholder="请输入线路" />
               </a-form-item>
             </a-col>
             <a-col :md="8" :sm="24">
@@ -111,10 +111,10 @@
             title: '货柜编码',
             dataIndex: 'cabinetCode'
           },
-          {
-            title: '司机',
-            dataIndex: 'driver'
-          },
+          // {
+          //   title: '司机',
+          //   dataIndex: 'driver'
+          // },
           {
             title: '线路',
             dataIndex: 'routeLine'
