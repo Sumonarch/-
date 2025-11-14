@@ -40,7 +40,7 @@
         <template slot="operator" v-if="hasPerm('sssbatch:import')">
           <a-button @click="handlePrintPickingList" icon="printer" type="primary" style="margin-left: 10px"
             :disabled="selectedRowKeys.length === 0">
-            打印波次总检单
+            打印波次总拣单
           </a-button>
           <a-button style="margin-left: 10px" type="danger" :disabled="selectedRowKeys.length < 1"
             v-if="hasPerm('sssbatch:delete')" @click="batchDelete">
@@ -262,7 +262,7 @@
         // 构建打印内容（优化字段映射和结构）
         printContainer.innerHTML = `
           <div class="print-wrapper">
-            <h2 style="text-align: center;">波次总检单</h2>
+            <h2 style="text-align: center;">波次总拣单</h2>
             <div class="print-header">
               <p style="font-size: 20px;"><strong>波次号:</strong> ${data.batch.batchCode || '-'}</p>
               <div class="barcode-container">

@@ -40,6 +40,10 @@
             :disabled="selectedRowKeys.length === 0">
             选择导出
           </a-button>
+          <a-button style="margin-left: 10px" type="primary" :disabled="selectedRowKeys.length < 1"
+            v-if="hasPerm('sssproduct:clearError')" @click="clearError">
+            <a-icon type="rest" />清除错误信息
+          </a-button>
           <a-button style="margin-left: 10px" type="danger" :disabled="selectedRowKeys.length < 1"
             v-if="hasPerm('sssproduct:delete')" @click="batchDelete">
             <a-icon type="delete" />批量删除
@@ -65,7 +69,7 @@
 
 <script>
   import { STable, XCard, XDown } from '@/components'
-  import { sssProductPage, sssProductDelete, sssProductExport, sssProductExportSelected } from '@/api/modular/sss/productManage'
+  import { sssProductPage, sssProductDelete, sssProductExport, sssProductExportSelected, sssProductClearError } from '@/api/modular/sss/productManage'
   import importForm from './importForm'
   import editForm from './editForm'
 
@@ -213,6 +217,24 @@
           }
         }).catch((err) => {
           this.$message.error('删除错误：' + err.message)
+        })
+      },
+      /**
+       * 清除错误信息
+       */
+      clearError() {
+        const paramIds = this.selectedRowKeys.map((d) => {
+          return { 'id': d }
+        })
+        sssProductClearError(paramIds).then((res) => {
+          if (res.success) {
+            this.$message.success('清除成功')
+            this.$refs.table.clearRefreshSelected()
+          } else {
+            this.$message.error('清除失败：' + res.message)
+          }
+        }).catch((err) => {
+          this.$message.error('清除错误：' + err.message)
         })
       },
       handleOk() {

@@ -1,6 +1,17 @@
 import { axios } from '@/utils/request'
 
 /**
+ * 清除错误信息
+ */
+export function sssWareLocationClearError (parameter) {
+  return axios({
+    url: '/sssWareLocation/clearError',
+    method: 'post',
+    data: parameter
+  })
+}
+
+/**
  *分页查询
  */
 export function sssWareLocationPage (parameter) {

@@ -16,7 +16,7 @@
             </a-col>
             <a-col :md="8" :sm="24">
               <a-form-item label="线路">
-                <a-input-number :min="0" v-model="queryParam.routeLine" allow-clear placeholder="请输入线路" />
+                <a-input-number style="width: 100%;" :min="0" v-model="queryParam.routeLine" allow-clear placeholder="请输入线路" />
               </a-form-item>
             </a-col>
             <a-col :md="8" :sm="24">
@@ -50,6 +50,10 @@
             :disabled="selectedRowKeys.length === 0">
             选择导出
           </a-button>
+          <a-button style="margin-left: 10px" type="primary" :disabled="selectedRowKeys.length < 1"
+            v-if="hasPerm('sssroute:clearError')" @click="clearError">
+            <a-icon type="rest" />清除错误信息
+          </a-button>
           <a-button style="margin-left: 10px" type="danger" :disabled="selectedRowKeys.length < 1"
             v-if="hasPerm('sssroute:delete')" @click="batchDelete">
             <a-icon type="delete" />批量删除
@@ -75,7 +79,7 @@
 
 <script>
   import { STable, XCard, XDown } from '@/components'
-  import { sssRoutePage, sssRouteDelete, sssRouteExport, sssRouteExportSelected } from '@/api/modular/sss/routeManage'
+  import { sssRoutePage, sssRouteDelete, sssRouteExport, sssRouteExportSelected, sssRouteClearError } from '@/api/modular/sss/routeManage'
   import importForm from './importForm'
   import editForm from './editForm'
 
@@ -235,6 +239,24 @@
           }
         }).catch((err) => {
           this.$message.error('删除错误：' + err.message)
+        })
+      },
+      /**
+       * 清除错误信息
+       */
+      clearError() {
+        const paramIds = this.selectedRowKeys.map((d) => {
+          return { 'id': d }
+        })
+        sssRouteClearError(paramIds).then((res) => {
+          if (res.success) {
+            this.$message.success('清除成功')
+            this.$refs.table.clearRefreshSelected()
+          } else {
+            this.$message.error('清除失败：' + res.message)
+          }
+        }).catch((err) => {
+          this.$message.error('清除错误：' + err.message)
         })
       },
       handleOk() {

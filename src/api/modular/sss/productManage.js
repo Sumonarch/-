@@ -1,6 +1,17 @@
 import { axios } from '@/utils/request'
 
 /**
+ * 清除错误信息
+ */
+export function sssProductClearError (parameter) {
+  return axios({
+    url: '/sssProduct/clearError',
+    method: 'post',
+    data: parameter
+  })
+}
+
+/**
  *分页查询
  */
 export function sssProductPage (parameter) {

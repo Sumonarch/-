@@ -1,6 +1,17 @@
 import { axios } from '@/utils/request'
 
 /**
+ * 清除错误信息
+ */
+export function sssRouteClearError (parameter) {
+  return axios({
+    url: '/sssRoute/clearError',
+    method: 'post',
+    data: parameter
+  })
+}
+
+/**
  *分页查询
  */
 export function sssRoutePage (parameter) {
