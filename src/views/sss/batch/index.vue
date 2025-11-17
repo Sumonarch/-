@@ -251,7 +251,7 @@
       },
 
       /**
-      * 生成打印用HTML（移入methods内部）
+      * 生成总拣单打印用HTML（移入methods内部）
       */
       generatePrintHtml(data) {
         const printContainer = document.getElementById('printContainer') || document.createElement('div');
@@ -331,6 +331,12 @@
        * 单个删除
        */
       singleDelete(record) {
+        // 检查波次状态
+        if (record.batchStatus !== 5) {
+          this.$message.warning('只能删除未开始状态的波次！');
+          return;
+        }
+
         const param = [{ 'id': record.id }]
         this.sssBatchDelete(param)
       },
@@ -339,6 +345,13 @@
        * 批量删除
        */
       batchDelete() {
+        // 检查所有选中的订单状态是否都为6（未开始）
+        const canDelete = this.selectedRows.every(record => record.orderStatus === 6);
+        if (!canDelete) {
+          this.$message.warning('只能删除未开始状态的订单！');
+          return;
+        }
+
         const paramIds = this.selectedRowKeys.map((d) => ({ 'id': d }))
         this.sssBatchDelete(paramIds)
       },

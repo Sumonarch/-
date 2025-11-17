@@ -14,6 +14,11 @@
         :data-source="tableData"
         :rowKey="record => record.id"
         :loading="loading"
+        :row-selection="{ 
+          selectedRowKeys: selectedRowKeys, 
+          selectedRows: selectedRows,
+          onChange: onSelectChange 
+        }"
         :pagination="pagination"
         @change="handleTableChange"
         size="middle"
@@ -21,6 +26,12 @@
         :expandIconColumnIndex="0"
       >
         <!-- 主表列定义 -->
+        <span slot="action" slot-scope="text, record">
+          <a-popconfirm v-if="hasPerm('sssorder:delete')" placement="topRight" title="确认删除？"
+            @confirm="() => singleDelete(record)">
+            <a>删除</a>
+          </a-popconfirm>
+        </span>
         <span slot="mustReplenish" slot-scope="text">
           <a-badge :status="text ? 'success' : 'default'" :text="text ? '是' : '否'" />
         </span>
@@ -61,46 +72,26 @@
         </template>
       </a-table>
     </a-spin>
-
-      <!-- 播种明细抽屉 -->
-      <a-drawer
-        title="播种明细"
-        :width="800"
-        placement="right"
-        :closable="false"
-        :visible="sowingDetailVisible"
-        @close="onSowingDetailClose"
-      >
-        <a-table 
-          bordered 
-          :columns="sowingDetailColumns" 
-          :data-source="sowingDetails"
-          :pagination="false"
-        >
-          <span slot="confirmTime" slot-scope="text">
-            {{ text ? moment(text).format('YYYY-MM-DD HH:mm:ss') : '无' }}
-          </span>
-        </a-table>
-      </a-drawer>
   </a-modal>
 </template>
 
 <script>
 import { sssBatchDetail } from '@/api/modular/sss/batchManage'
+import { sssOrderDelete } from '@/api/modular/sss/orderManage'
 import { sysDictTypeDropDown } from '@/api/modular/system/dictManage'
 
 export default {
   data() {
     return {
-      // 播种明细相关
-      sowingDetailVisible: false,
-      sowingDetails: [],
       visible: false,
       confirmLoading: false,
       loading: false,
       tableData: [],
       orderStatus: [], // 订单状态
       batchId: null, 
+      selectedRowKeys: [],
+      selectedRows: [],
+
       // 分页配置
       pagination: {
         current: 1,
@@ -111,13 +102,21 @@ export default {
         showTotal: total => `共 ${total} 条`
       },
 
-      // 主表列定义 - 订单列表
+      // 主表列定义
       columns: [
         {
           title: '错误信息',
           dataIndex: 'errorMsg',
-          width: 200,
           scopedSlots: { customRender: 'errorMsg' }
+        },
+        {
+          title: '波次号',
+          dataIndex: 'batch.batchCode',
+        },
+        {
+          title: '播种状态',
+          dataIndex: 'orderStatus',
+          scopedSlots: { customRender: 'orderStatus' },
         },
         {
           title: '分拣单号',
@@ -140,6 +139,14 @@ export default {
           dataIndex: 'shopAddress',
         },
         {
+          title: '推单时间',
+          dataIndex: 'pushTime',
+        },
+          {
+          title: '完成时间',
+          dataIndex: 'completeTime',
+        },
+        {
           title: '点位等级',
           dataIndex: 'pointLevel',
         },
@@ -151,28 +158,17 @@ export default {
           title: '可补货时间范围',
           dataIndex: 'replenishTimeRange',
         },
-        {
-          title: '推单时间',
-          dataIndex: 'pushTime',
-        },
+        
         {
           title: '必盘补货',
           dataIndex: 'mustReplenish',
-          scopedSlots: { customRender: 'mustReplenish' }
+          scopedSlots: { customRender: 'mustReplenish' },
         },
         {
-          title: '播种状态',
-          dataIndex: 'orderStatus',
-          scopedSlots: { customRender: 'orderStatus' }
-        },
-        {
-          title: '波次号',
-          dataIndex: 'batch.batchCode',
-        },
-        {
-          title: '完成时间',
-          dataIndex: 'completeTime',
-          width: 120,
+          title: '操作',
+          width: 100, 
+          dataIndex: 'action',
+          scopedSlots: { customRender: 'action' }
         },
       ],
       
@@ -181,7 +177,6 @@ export default {
         {
           title: '错误信息',
           dataIndex: 'errorMsg',
-          width: 180,
           scopedSlots: { customRender: 'errorMsg' }
         },
         {
@@ -217,29 +212,7 @@ export default {
           title: '已完成播种数量',
           dataIndex: 'completeQuantity',
         },
-        {
-          title: '操作',
-          width: 100,
-          dataIndex: 'action',
-          scopedSlots: { customRender: 'action' }
-        }
       ],
-
-      // 播种明细列定义
-      sowingDetailColumns: [
-        {
-          title: '序号',
-          customRender: (text, record, index) => index + 1
-        },
-        { title: '订单明细ID', dataIndex: 'sssOrderDetailId' },
-        { title: '播种投入数量', dataIndex: 'inputQuantity' },
-        {
-          title: '确认时间',
-          dataIndex: 'confirmTime',
-          scopedSlots: { customRender: 'confirmTime' }
-        },
-        { title: '扫描的条码', dataIndex: 'scanProductBarcode' }
-      ]
     }
   },
 
@@ -337,19 +310,58 @@ export default {
       this.tableData = []
       this.pagination.current = 1
       this.pagination.total = 0
-      this.onSowingDetailClose() // 关闭抽屉
-    },
-    // 打开播种明细抽屉
-    handleSowingDetail(sowingDetails) {
-      this.sowingDetails = sowingDetails || []
-      this.sowingDetailVisible = true
     },
 
-    // 关闭播种明细抽屉
-    onSowingDetailClose() {
-      this.sowingDetailVisible = false
-      this.sowingDetails = []
-    }
+    /**
+     * 单个删除
+     */
+    singleDelete(record) {
+      // 检查订单状态是否为6（未开始）
+      if (record.orderStatus !== 6) {
+        this.$message.warning('只能删除未开始状态的订单！');
+        return;
+      }
+
+      const param = [{ 'id': record.id }]
+      this.sssOrderDelete(param)
+    },
+    /**
+     * 批量删除
+     */
+    batchDelete() {
+      // 检查所有选中的订单状态是否都为6（未开始）
+      const canDelete = this.selectedRows.every(record => record.orderStatus === 6);
+      if (!canDelete) {
+        this.$message.warning('只能删除未开始状态的订单！');
+        return;
+      }
+
+      const paramIds = this.selectedRowKeys.map((d) => ({ 'id': d }))
+      this.sssOrderDelete(paramIds)
+    },
+    /**
+     * 删除
+     */
+    sssOrderDelete(param) {
+      this.loading = true
+      sssOrderDelete(param).then((res) => {
+        if (res.success) {
+          this.$message.success('删除成功')
+          this.selectedRowKeys = []
+          this.loadTableData()
+        } else {
+          this.$message.error('删除失败：' + res.message)
+        }
+      }).catch((err) => {
+        this.$message.error('删除错误：' + err.message)
+      }).finally(() => {
+        this.loading = false
+      })
+    },
+    onSelectChange(selectedRowKeys, selectedRows) {
+      this.selectedRowKeys = selectedRowKeys
+      this.selectedRows = selectedRows
+    },
   }
 }
 </script>

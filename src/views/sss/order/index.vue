@@ -20,7 +20,7 @@
             </a-col>
             <a-col :md="8" :sm="24">
               <a-form-item label="波次号">
-                <a-input v-model="queryParam.batchCode allow-clear placeholder="请输入波次号" />
+                <a-input v-model="queryParam.batchCode" allow-clear placeholder="请输入波次号" />
               </a-form-item>
             </a-col>
             <a-col :md="8" :sm="24">
@@ -74,6 +74,7 @@
       <div class="table-container">
         <a-table ref="table" :columns="columns" :data-source="tableData" :rowKey="record => record.id" :row-selection="{ 
           selectedRowKeys: selectedRowKeys, 
+          selectedRows: selectedRows,
           onChange: onSelectChange 
         }" :loading="loading" :expandIconAsCell="true" :expandIconColumnIndex="0" :pagination="pagination"
           @change="handleTableChange">
@@ -118,31 +119,8 @@
           </template>
         </a-table>
       </div>
-
-
       <import-form ref="importForm" @ok="handleOk" />
     </a-card>
-
-    <!-- 播种明细抽屉 -->
-      <a-drawer
-        title="播种明细"
-        :width="800"
-        placement="right"
-        :closable="false"
-        :visible="sowingDetailVisible"
-        @close="onSowingDetailClose"
-      >
-        <a-table 
-          bordered 
-          :columns="sowingDetailColumns" 
-          :data-source="sowingDetails"
-          :pagination="false"
-        >
-          <span slot="confirmTime" slot-scope="text">
-            {{ text ? moment(text).format('YYYY-MM-DD HH:mm:ss') : '无' }}
-          </span>
-        </a-table>
-      </a-drawer>
   </div>
 </template>
 
@@ -161,9 +139,6 @@
 
     data() {
       return {
-        // 播种明细相关
-        sowingDetailVisible: false,
-        sowingDetails: [],
         pagination: {
           current: 1,
           pageSize: 10,
@@ -178,7 +153,8 @@
         tableData: [],
         loading: false,
         selectedRowKeys: [],
-
+        selectedRows: [],
+        
         // 主表列定义
         columns: [
           {
@@ -191,6 +167,12 @@
             title: '波次号',
             dataIndex: 'batch.batchCode',
             width: 120,
+          },
+          {
+            title: '播种状态',
+            dataIndex: 'orderStatus',
+            scopedSlots: { customRender: 'orderStatus' },
+            width: 110, // 标签类显示，预留标签间距
           },
           {
             title: '分拣单号',
@@ -218,6 +200,16 @@
             width: 260, // 长文本列，分配最大宽度
           },
           {
+            title: '推单时间',
+            dataIndex: 'pushTime',
+            width: 140, // 日期时间格式（如“2024-05-20 14:30”）固定宽度
+          },
+            {
+            title: '完成时间',
+            dataIndex: 'completeTime',
+            width: 140, // 同推单时间，保持格式统一
+          },
+          {
             title: '点位等级',
             dataIndex: 'pointLevel',
             width: 90, // 短文本/等级类，窄宽足够
@@ -232,27 +224,12 @@
             dataIndex: 'replenishTimeRange',
             width: 140, // 时间范围（如“09:00-18:00”）需足够宽度
           },
-          {
-            title: '推单时间',
-            dataIndex: 'pushTime',
-            width: 140, // 日期时间格式（如“2024-05-20 14:30”）固定宽度
-          },
+          
           {
             title: '必盘补货',
             dataIndex: 'mustReplenish',
             scopedSlots: { customRender: 'mustReplenish' },
             width: 90, // 布尔值显示（是/否），窄宽
-          },
-          {
-            title: '播种状态',
-            dataIndex: 'orderStatus',
-            scopedSlots: { customRender: 'orderStatus' },
-            width: 110, // 标签类显示，预留标签间距
-          },
-          {
-            title: '完成时间',
-            dataIndex: 'completeTime',
-            width: 140, // 同推单时间，保持格式统一
           },
           {
             title: '操作',
@@ -318,22 +295,7 @@
             scopedSlots: { customRender: 'action' }
           },
         ],
-
-        // 播种明细列定义
-        sowingDetailColumns: [
-          {
-            title: '序号',
-            customRender: (text, record, index) => index + 1
-          },
-          { title: '订单明细ID', dataIndex: 'sssOrderDetailId' },
-          { title: '播种投入数量', dataIndex: 'inputQuantity' },
-          {
-            title: '确认时间',
-            dataIndex: 'confirmTime',
-            scopedSlots: { customRender: 'confirmTime' }
-          },
-          { title: '扫描的条码', dataIndex: 'scanProductBarcode' }
-        ]
+      
       }
     },
 
@@ -490,18 +452,29 @@
        * 单个删除
        */
       singleDelete(record) {
+        // 检查订单状态是否为6（未开始）
+        if (record.orderStatus !== 6) {
+          this.$message.warning('只能删除未开始状态的订单！');
+          return;
+        }
+
         const param = [{ 'id': record.id }]
         this.sssOrderDelete(param)
       },
-
       /**
        * 批量删除
        */
       batchDelete() {
+        // 检查所有选中的订单状态是否都为6（未开始）
+        const canDelete = this.selectedRows.every(record => record.orderStatus === 6);
+        if (!canDelete) {
+          this.$message.warning('只能删除未开始状态的订单！');
+          return;
+        }
+
         const paramIds = this.selectedRowKeys.map((d) => ({ 'id': d }))
         this.sssOrderDelete(paramIds)
       },
-
       /**
        * 删除
        */
@@ -530,23 +503,15 @@
         this.queryParam = {}
         this.dateRange = []
         this.selectedRowKeys = []
+        this.selectedRows = []
         //this.initDateRange()
         this.loadTableData({ current: 1, pageSize: this.pagination.pageSize })
       },
 
-      onSelectChange(selectedRowKeys) {
+      onSelectChange(selectedRowKeys, selectedRows) {
         this.selectedRowKeys = selectedRowKeys
+        this.selectedRows = selectedRows
       },
-      // 打开播种明细抽屉
-      handleSowingDetail(sowingDetails) {
-        this.sowingDetails = sowingDetails || []
-        this.sowingDetailVisible = true
-      },
-      // 关闭播种明细抽屉
-      onSowingDetailClose() {
-        this.sowingDetailVisible = false
-        this.sowingDetails = []
-      }
     }
   }
 </script>
