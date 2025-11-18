@@ -20,6 +20,7 @@
             })
           }" 
           :loading="loading"   
+          :scroll="{ y: '600px' }"
          >
           <template
             slot="routePriority" slot-scope="text, record"

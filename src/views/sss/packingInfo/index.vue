@@ -123,6 +123,10 @@
             title: '数量',
             dataIndex: 'quantity'
           },
+          {
+            title: '扫码时间',
+            dataIndex: 'confirmTime'
+          },
         ]
       }
     },

@@ -40,7 +40,11 @@
         <template slot="operator" v-if="hasPerm('sssbatch:import')">
           <a-button @click="handlePrintPickingList" icon="printer" type="primary" style="margin-left: 10px"
             :disabled="selectedRowKeys.length === 0">
-            打印波次总拣单
+            打印总拣单
+          </a-button>
+          <a-button @click="handlePrintBatchQrcode" icon="printer" type="primary" style="margin-left: 10px"
+            :disabled="selectedRowKeys.length === 0">
+            打印条码
           </a-button>
           <a-button style="margin-left: 10px" type="danger" :disabled="selectedRowKeys.length < 1"
             v-if="hasPerm('sssbatch:delete')" @click="batchDelete">
@@ -50,8 +54,8 @@
         <span slot="action" slot-scope="text, record">
           <a v-if="hasPerm('sssbatch:view')" @click="$refs.detailForm.show(record.id)">详情</a>
           <a-divider type="vertical" v-if="hasPerm('sssbatch:edit') & hasPerm('sssbatch:delete')" />
-          <a v-if="hasPerm('sssbatch:edit')" @click="$refs.editForm.edit(record)">编辑</a>
-          <a-divider type="vertical" v-if="hasPerm('sssbatch:edit') & hasPerm('sssbatch:delete')" />
+          <!-- <a v-if="hasPerm('sssbatch:edit')" @click="$refs.editForm.edit(record)">编辑</a>
+          <a-divider type="vertical" v-if="hasPerm('sssbatch:edit') & hasPerm('sssbatch:delete')" /> -->
           <a-popconfirm v-if="hasPerm('sssbatch:delete')" placement="topRight" title="确认删除？"
             @confirm="() => singleDelete(record)">
             <a>删除</a>
@@ -66,7 +70,7 @@
         </span>
 
       </s-table>
-      <edit-form ref="editForm" @ok="handleOk" />
+      <!-- <edit-form ref="editForm" @ok="handleOk" /> -->
       <detail-form ref="detailForm" />
     </a-card>
   </div>
@@ -77,7 +81,7 @@
   import { sssBatchPage, sssBatchDelete, getPrintData } from '@/api/modular/sss/batchManage'
   import { sysDictTypeDropDown } from '@/api/modular/system/dictManage'
   import detailForm from './detailForm'
-  import editForm from './editForm'
+  // import editForm from './editForm'
   import moment from 'moment'; // 导入 moment
   import JsBarcode from 'jsbarcode';
 
@@ -85,7 +89,7 @@
     components: {
       XCard,
       STable,
-      editForm,
+      //editForm,
       detailForm,
     },
 
@@ -208,7 +212,7 @@
         }
       },
       /**
-        * 打印数据
+        * 打印总拣单
         */
       handlePrintPickingList() {
         if (this.selectedRowKeys.length === 0) {
@@ -216,7 +220,7 @@
           return;
         }
         if (this.selectedRowKeys.length > 1) {
-          this.$message.warning('一次只能打印一个波次，请仅选择一个波次');
+          this.$message.warning('一次只能打印一个波次总拣单');
           return;
         }
         this.loading = true;
@@ -249,7 +253,6 @@
           this.loading = false;
         })
       },
-
       /**
       * 生成总拣单打印用HTML（移入methods内部）
       */
@@ -279,7 +282,7 @@
               <h3>总拣单明细：</h3>
               ${data.orderList.map(order => `
                 <div class="location-group">
-                  <h4 class="location-title">库位名称：${order.locationName || ''}</h4>
+                  <p class="location-title">库位名称：${order.locationName || ''}</p>
                   <table class="product-table">
                     <thead>
                       <tr>
@@ -288,6 +291,7 @@
                         <th>箱规</th>
                         <th>待拣箱数</th>
                         <th>待拣件数</th>
+                        <th>待检总数</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -297,6 +301,7 @@
                         <td>${order.boxSpec || '-'}</td>
                         <td>${order.pendingBoxes || 0}</td>
                         <td>${order.pendingPieces || 0}</td>
+                        <td>${order.replenishedQuantity || 0}</td>
                       </tr>
                     </tbody>
                   </table>
@@ -306,7 +311,6 @@
           </div>
         `;
       },
-
       /**
        * 生成条形码
        */
@@ -328,6 +332,92 @@
       },
 
       /**
+     * 打印波次条码（多个）
+     */
+    handlePrintBatchQrcode() {
+      if (this.selectedRowKeys.length === 0) {
+        this.$message.warning('请选择至少一个波次进行打印');
+        return;
+      }
+      
+      this.loading = true;
+      
+      // 直接使用选中的行数据，不需要额外请求
+      setTimeout(() => {
+        // 生成打印用HTML
+        this.generateBarcodePrintHtml(this.selectedRows);
+        // 生成条形码
+        this.generateMultipleBarcodes(this.selectedRows);
+        setTimeout(() => {
+          window.print();
+          this.loading = false;
+        }, 200);
+        
+        // 打印完成后，移除打印容器
+        setTimeout(() => {
+          const printContainer = document.getElementById('printContainer');
+          if (printContainer) {
+            printContainer.remove();
+          }
+        }, 200);
+      }, 0);
+    },
+
+    /**
+     * 生成波次条码打印用HTML
+     */
+    generateBarcodePrintHtml(rows) {
+      const printContainer = document.getElementById('printContainer') || document.createElement('div');
+      printContainer.id = 'printContainer';
+      printContainer.style.display = 'none';
+      document.body.appendChild(printContainer);
+
+      // 构建多个波次条码的打印内容
+
+      
+      printContainer.innerHTML =  `
+        <div class="print-wrapper">
+            <h2 style="text-align: center;">波次条码</h2>
+            ${rows.map((row, index) => `
+              <div class="print-header">
+                <p style="font-size: 20px;"><strong>波次号:</strong> ${row.batchCode || '-'}</p>
+                <div class="barcode-container">
+                  <canvas id="batchBarcode-${index}"></canvas>
+                </div>
+                <div class="stats">
+                  <p><strong>创建时间:</strong> ${row.createdTime ? moment(row.createdTime).format('YYYY-MM-DD HH:mm') : '-'}</p>
+                  <p><strong>订单总数：</strong>${row.orderCount || 0}</p>
+                  <p><strong>商品总数量：</strong>${row.total || 0}</p>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+    },
+
+    /**
+     * 生成多个条形码
+     */
+    generateMultipleBarcodes(rows) {
+      this.$nextTick(() => {
+        rows.forEach((row, index) => {
+          const canvas = document.getElementById(`batchBarcode-${index}`);
+          if (canvas && row.batchCode) {
+            JsBarcode(canvas, row.batchCode, {
+              format: 'CODE128',
+              width: 3,
+              height: 80,
+              displayValue: true,
+              fontSize: 16,
+              fontOptions: 'bold',
+              margin: 15
+            });
+          }
+        });
+      });
+    },
+
+      /**
        * 单个删除
        */
       singleDelete(record) {
@@ -345,8 +435,8 @@
        * 批量删除
        */
       batchDelete() {
-        // 检查所有选中的订单状态是否都为6（未开始）
-        const canDelete = this.selectedRows.every(record => record.orderStatus === 6);
+        // 检查所有选中的订单状态是否都为5（未开始）
+        const canDelete = this.selectedRows.every(record => record.batchStatus === 5);
         if (!canDelete) {
           this.$message.warning('只能删除未开始状态的订单！');
           return;
@@ -466,6 +556,8 @@
     }
 
     .location-title {
+      font-size: 18px;
+      font-weight: bold;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
