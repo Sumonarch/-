@@ -196,6 +196,14 @@ export default {
           dataIndex: 'productBarcode',
         },
         {
+          title: '待补货',
+          dataIndex: 'replenishedQuantity',
+        },
+        {
+          title: '已完成播种数量',
+          dataIndex: 'completeQuantity',
+        },
+        {
           title: '库存',
           dataIndex: 'stock',
         },
@@ -203,14 +211,6 @@ export default {
           title: '低价品',
           dataIndex: 'isLowPrice',
           scopedSlots: { customRender: 'isLowPrice' }
-        },
-        {
-          title: '待补货',
-          dataIndex: 'replenishedQuantity',
-        },
-        {
-          title: '已完成播种数量',
-          dataIndex: 'completeQuantity',
         },
       ],
     }

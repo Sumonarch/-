@@ -44,6 +44,7 @@
     <a-card :bordered="false">
       <div style="margin-bottom: 16px">
         <a-button type="primary" @click="handleImport" icon="upload">导入</a-button>
+        <a-button type="primary" style="margin-left: 10px" @click="$refs.routePriority.show()" icon="plus-square">生成波次</a-button>
         <!-- <a-button 
           type="primary" 
           icon="download" 
@@ -112,14 +113,12 @@
               <span slot="errorMsg" slot-scope="text">
                 <div :style="{ color: text ? 'red' : 'black' }">{{ text || '无' }}</div>
               </span>
-              <span slot="action" slot-scope="text">
-                <a  @click="handleSowingDetail(record.sowingDetails)">播种明细</a>
-              </span>
             </a-table>
           </template>
         </a-table>
       </div>
       <import-form ref="importForm" @ok="handleOk" />
+      <route-priority ref="routePriority" @ok="handleOk" />
     </a-card>
   </div>
 </template>
@@ -129,12 +128,14 @@
   import { sssOrderPage, sssOrderDelete } from '@/api/modular/sss/orderManage'
   import { sysDictTypeDropDown } from '@/api/modular/system/dictManage'
   import importForm from './importForm'
+  import routePriority from './routePriority'
   import moment from 'moment'; // 导入 moment
 
   export default {
     components: {
       XCard,
-      importForm
+      importForm,
+      routePriority
     },
 
     data() {
@@ -144,7 +145,7 @@
           pageSize: 10,
           total: 0,
           showSizeChanger: true,
-          pageSizeOptions: ['10', '50', '100'],
+          pageSizeOptions: ['10', '50', '100', '200', '500'],
           showTotal: total => `共 ${total} 条`
         },
         orderStatus: [], // 订单状态
@@ -154,7 +155,7 @@
         loading: false,
         selectedRowKeys: [],
         selectedRows: [],
-        
+
         // 主表列定义
         columns: [
           {
@@ -273,12 +274,6 @@
             width: 80, // 纯数字，窄宽足够
           }, 
           {
-            title: '低价品',
-            dataIndex: 'isLowPrice',
-            scopedSlots: { customRender: 'isLowPrice' },
-            width: 80, // 布尔值显示，窄宽
-          },
-          {
             title: '待补货',
             dataIndex: 'replenishedQuantity',
             width: 80, // 数字类，统一窄宽
@@ -289,13 +284,12 @@
             width: 120, // 列名较长，需分配足够宽度避免换行
           },
           {
-            title: '操作',
-            width: 100, 
-            dataIndex: 'action',
-            scopedSlots: { customRender: 'action' }
+            title: '低价品',
+            dataIndex: 'isLowPrice',
+            scopedSlots: { customRender: 'isLowPrice' },
+            width: 80, // 布尔值显示，窄宽
           },
         ],
-      
       }
     },
 
