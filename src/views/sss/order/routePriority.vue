@@ -1,5 +1,6 @@
 <template>
-  <a-modal title="线路优先级设置" :width="1300" :visible="visible" :confirmLoading="confirmLoading" :footer="null"
+  <a-modal title="线路优先级设置" :width="1300" :visible="visible" :confirmLoading="confirmLoading"
+    @ok="handleSubmit"
     @cancel="handleCancel">
     <a-spin :spinning="confirmLoading">
         <a-table 
@@ -10,14 +11,20 @@
           :rowKey="record => record.id" :row-selection="{ 
             selectedRowKeys: selectedRowKeys, 
             selectedRows: selectedRows,
-            onChange: onSelectChange 
+            onChange: onSelectChange,
+            // 新增：控制每行是否可勾选
+            getCheckboxProps: (record) => ({
+              disabled: record.status === 1, // 状态等于1时禁用选择
+              // 可选：添加禁用提示
+              title: record.status === 1 ? '已生成波次' : ''
+            })
           }" 
           :loading="loading"   
          >
           <template
             slot="routePriority" slot-scope="text, record"
           >
-            <a-select allow-clear placeholder="请选择线路优先级">
+            <a-select v-model="record.presetPriority" style="width: 100%" allow-clear placeholder="请选择优先级">
               <a-select-option v-for="item in routePriority" :key="item.code" :value="item.code">
                 {{ item.value }}
               </a-select-option>
@@ -32,7 +39,7 @@
 </template>
 
 <script>
-  import { sssOrderStagingList } from '@/api/modular/sss/orderStagingManage'
+  import { sssOrderStagingList, sssOrderStagingCreateBatch } from '@/api/modular/sss/orderStagingManage'
   import { sysDictTypeDropDown } from '@/api/modular/system/dictManage'
 
   export default {
@@ -52,6 +59,7 @@
           {
             title: '线路号',
             dataIndex: 'routeLine',
+            width: 90,
           },
           {
             title: '线路名称',
@@ -60,19 +68,23 @@
           {
             title: '包含订单数量',
             dataIndex: 'orderCount',
+            width: 90,
           },
           {
             title: '线路优先级',
             dataIndex: 'presetPriority',
+            width: 250,
             scopedSlots: { customRender: 'routePriority' }
           },
           {
             title: '状态',
             dataIndex: 'status',
+            width: 100,
             scopedSlots: { customRender: 'status' }
           },
           {
             title: '生成时间',
+            width: 160,
             dataIndex: 'stagingTime',
           },
         ],
@@ -94,7 +106,10 @@
           this.status = res.data
         })
         sysDictTypeDropDown({ code: 'sss_batch_priority' }).then((res) => {
-          this.routePriority = res.data
+          this.routePriority = res.data.map(item => ({
+            ...item,
+            code: Number(item.code)   
+          }))
         })
       },
 
@@ -103,12 +118,32 @@
         this.loading = true
         try {
           const res = await sssOrderStagingList()
-          this.tableData = res.data.rows
+          this.tableData = res.data
         } catch (err) {
           this.$message.error('加载数据失败：' + err.message)
         } finally {
           this.loading = false
         }
+      },
+
+      // 提交表单
+      handleSubmit () {
+        this.confirmLoading = true
+        var data = this.selectedRows;
+        sssOrderStagingCreateBatch(data).then((res) => {
+          if (res.success) {
+            this.$message.success('生成波次成功')
+            this.visible = false
+            this.$emit('ok')
+            this.form.resetFields()
+          } else {
+            this.$message.error('生成波次失败：' + res.message)
+          }
+        }).catch((err) => {
+          this.$message.error('操作失败：' + err.message)
+        }).finally(() => {
+          this.confirmLoading = false
+        })
       },
 
       /**
