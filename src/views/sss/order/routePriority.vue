@@ -63,10 +63,6 @@
             width: 90,
           },
           {
-            title: '线路名称',
-            dataIndex: 'routeName',
-          },
-          {
             title: '包含订单数量',
             dataIndex: 'orderCount',
             width: 90,
@@ -120,28 +116,29 @@
         try {
           const res = await sssOrderStagingList()
           this.tableData = res.data
-        } catch (err) {
-          this.$message.error('加载数据失败：' + err.message)
-        } finally {
+        }  finally {
           this.loading = false
         }
       },
 
       // 提交表单
       handleSubmit () {
+        if (this.selectedRows.length === 0) {
+          this.$message.warning('请选择要生成波次的线路')
+          return
+        }
         this.confirmLoading = true
         var data = this.selectedRows;
         sssOrderStagingCreateBatch(data).then((res) => {
           if (res.success) {
             this.$message.success('生成波次成功')
             this.visible = false
+            this.selectedRowKeys = []
+            this.selectedRows = []
             this.$emit('ok')
-            this.form.resetFields()
           } else {
             this.$message.error('生成波次失败：' + res.message)
           }
-        }).catch((err) => {
-          this.$message.error('操作失败：' + err.message)
         }).finally(() => {
           this.confirmLoading = false
         })
@@ -172,6 +169,8 @@
       // 取消
       handleCancel() {
         this.visible = false
+        this.selectedRowKeys = []
+        this.selectedRows = []
       },
 
       onSelectChange(selectedRowKeys, selectedRows) {

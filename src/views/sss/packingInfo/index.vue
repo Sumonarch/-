@@ -162,8 +162,6 @@
             pageSize: res.data.pageSize,
             total: res.data.totalRows
           }
-        } catch (err) {
-          this.$message.error('加载数据失败：' + err.message)
         } finally {
           this.loading = false
         }

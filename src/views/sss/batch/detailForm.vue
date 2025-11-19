@@ -98,7 +98,7 @@ export default {
         pageSize: 10,
         total: 0,
         showSizeChanger: true,
-        pageSizeOptions: ['10', '50', '100'],
+        pageSizeOptions: ['10', '50', '100', '200', '500'],
         showTotal: total => `共 ${total} 条`
       },
 
