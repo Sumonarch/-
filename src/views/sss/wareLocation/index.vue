@@ -29,7 +29,14 @@
     </x-card>
     <a-card :bordered="false">
       <s-table ref="table" :columns="columns" :data="loadData" :alert="options.alert" :rowKey="(record) => record.id"
-        :rowSelection="options.rowSelection">
+        :rowSelection="options.rowSelection"
+        :pagination="{
+          pageSizeOptions: ['10', '50', '100', '200', '500'], 
+          showSizeChanger: true, 
+          pageSize: 10, 
+          showTotal: (total) => `共 ${total} 条` 
+        }"
+      >
         <template slot="operator" v-if="hasPerm('ssswarelocation:import')">
           <a-button @click="handleImport" icon="upload" type="primary">导入</a-button>
           <a-button 

@@ -447,7 +447,7 @@
        */
       singleDelete(record) {
         // 检查订单状态是否为6（未开始）
-        if (record.orderStatus !== 6) {
+        if (record.orderStatus !== 6 && record.orderStatus !== 5) {
           this.$message.warning('只能删除未开始状态的订单！');
           return;
         }
@@ -459,8 +459,8 @@
        * 批量删除
        */
       batchDelete() {
-        // 检查所有选中的订单状态是否都为6（未开始）
-        const canDelete = this.selectedRows.every(record => record.orderStatus === 6);
+        //所有选中订单必须是 5 或 6 才能删除
+        const canDelete = this.selectedRows.every(record => record.orderStatus === 6 || record.orderStatus === 5);
         if (!canDelete) {
           this.$message.warning('只能删除未开始状态的订单！');
           return;
@@ -478,7 +478,8 @@
           if (res.success) {
             this.$message.success('删除成功')
             this.selectedRowKeys = []
-            this.loadTableData()
+            this.selectedRows = []
+            this.handleOk()
           } else {
             this.$message.error('删除失败：' + res.message)
           }

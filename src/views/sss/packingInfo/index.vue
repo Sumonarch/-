@@ -75,7 +75,7 @@
           pageSize: 10,
           total: 0,
           showSizeChanger: true,
-          pageSizeOptions: ['10', '20', '50'],
+          pageSizeOptions: ['10', '50', '100', '200', '500'],
           showTotal: total => `共 ${total} 条`
         },
         dateRange: [], // 时间范围

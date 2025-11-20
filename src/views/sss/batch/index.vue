@@ -36,7 +36,14 @@
     </x-card>
     <a-card :bordered="false">
       <s-table ref="table" :columns="columns" :data="loadData" :alert="options.alert" :rowKey="(record) => record.id"
-        :rowSelection="options.rowSelection">
+        :rowSelection="options.rowSelection"
+        :pagination="{
+          pageSizeOptions: ['10', '50', '100', '200', '500'], 
+          showSizeChanger: true, 
+          pageSize: 10, 
+          showTotal: (total) => `共 ${total} 条` 
+        }"
+      >
         <template slot="operator" v-if="hasPerm('sssbatch:import')">
           <a-button @click="handlePrintPickingList" icon="printer" type="primary" style="margin-left: 10px"
             :disabled="selectedRowKeys.length === 0">
@@ -455,6 +462,7 @@
           if (res.success) {
             this.$message.success('删除成功')
             this.selectedRowKeys = []
+            this.selectedRows = []
             this.handleOk()
           } else {
             this.$message.error('删除失败：' + res.message)
@@ -473,7 +481,8 @@
         this.queryParam = {}
         this.dateRange = []
         this.selectedRowKeys = []
-        this.initDateRange()
+        this.selectedRows = []
+        //this.initDateRange()
         this.$refs.table.refresh()
       },
       onSelectChange(selectedRowKeys, selectedRows) {
