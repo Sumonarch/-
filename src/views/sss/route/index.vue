@@ -135,6 +135,14 @@
             dataIndex: 'errorMsg',
             scopedSlots: { customRender: 'errorMsg' }
           },
+          {
+            title: '修改人',
+            dataIndex: 'userName'
+          },
+          {
+            title: '修改时间',
+            dataIndex: 'updatedTime'
+          },
         ],
         // 加载数据方法 必须为 Promise 对象
         loadData: parameter => {

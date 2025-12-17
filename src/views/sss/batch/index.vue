@@ -27,7 +27,7 @@
               </a-form-item>
             </a-col>
             <a-col :md="8" :sm="24">
-              <a-button type="primary" @click="handleOk()">查询</a-button>
+              <a-button type="primary" @click="$refs.table.refresh(true)">查询</a-button>
               <a-button style="margin-left: 8px" @click="resetQuery()">重置</a-button>
             </a-col>
           </a-row>
@@ -246,6 +246,7 @@
             }, 200);
             // 打印完成后，移除打印容器
             setTimeout(() => {
+              this.$refs.table.clearRefreshSelected()
               const printContainer = document.getElementById('printContainer');
               if (printContainer) {
                 printContainer.remove();
@@ -362,6 +363,7 @@
         
         // 打印完成后，移除打印容器
         setTimeout(() => {
+          this.$refs.table.clearRefreshSelected()
           const printContainer = document.getElementById('printContainer');
           if (printContainer) {
             printContainer.remove();
@@ -461,9 +463,7 @@
         sssBatchDelete(param).then((res) => {
           if (res.success) {
             this.$message.success('删除成功')
-            this.selectedRowKeys = []
-            this.selectedRows = []
-            this.handleOk()
+            this.$refs.table.clearRefreshSelected()
           } else {
             this.$message.error('删除失败：' + res.message)
           }
@@ -480,8 +480,6 @@
       resetQuery() {
         this.queryParam = {}
         this.dateRange = []
-        this.selectedRowKeys = []
-        this.selectedRows = []
         //this.initDateRange()
         this.$refs.table.refresh()
       },

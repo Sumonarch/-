@@ -6,7 +6,7 @@
           <a-row :gutter="48">
             <a-col :md="8" :sm="24">
               <a-form-item label="店铺名称">
-                <a-input v-model="queryParam.name" allow-clear placeholder="请输入点位名称" />
+                <a-input v-model="queryParam.name" allow-clear placeholder="请输入店铺名称" />
               </a-form-item>
             </a-col>
             <a-col :md="8" :sm="24">

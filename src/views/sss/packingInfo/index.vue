@@ -15,6 +15,16 @@
               </a-form-item>
             </a-col>
             <a-col :md="8" :sm="24">
+              <a-form-item label="店铺名称">
+                <a-input v-model="queryParam.name" allow-clear placeholder="请输入店铺名称" />
+              </a-form-item>
+            </a-col>
+            <a-col :md="8" :sm="24">
+              <a-form-item label="货柜编码">
+                <a-input v-model="queryParam.cabinetCode" allow-clear placeholder="请输入货柜编码" />
+              </a-form-item>
+            </a-col>
+            <a-col :md="8" :sm="24">
               <a-button type="primary" @click="handleOk()">查询</a-button>
               <a-button style="margin-left: 8px" @click="resetQuery()">重置</a-button>
             </a-col>
@@ -93,6 +103,14 @@
           {
             title: '分拣单号',
             dataIndex: 'sortingNo'
+          },
+          {
+            title: '货柜编码',
+            dataIndex: 'cabinetCode',
+          },
+          {
+            title: '店铺名称',
+            dataIndex: 'shopName',
           },
           {
             title: '装箱时间',
