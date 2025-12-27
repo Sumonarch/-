@@ -3,7 +3,7 @@
     <!-- 打印容器 (默认隐藏) -->
     <div id="printContainer" style="display: none;"></div>
 
-    <x-card v-if="hasPerm('sssbatch:page')">
+    <x-card>
       <div slot="content" class="table-page-search-wrapper">
         <a-form layout="inline">
           <a-row :gutter="48">
@@ -44,7 +44,7 @@
           showTotal: (total) => `共 ${total} 条` 
         }"
       >
-        <template slot="operator" v-if="hasPerm('sssbatch:import')">
+        <template slot="operator">
           <a-button @click="handlePrintPickingList" icon="printer" type="primary" style="margin-left: 10px"
             :disabled="selectedRowKeys.length === 0">
             打印总拣单
@@ -59,10 +59,8 @@
           </a-button>
         </template>
         <span slot="action" slot-scope="text, record">
-          <a v-if="hasPerm('sssbatch:view')" @click="$refs.detailForm.show(record.id)">详情</a>
-          <a-divider type="vertical" v-if="hasPerm('sssbatch:edit') & hasPerm('sssbatch:delete')" />
-          <!-- <a v-if="hasPerm('sssbatch:edit')" @click="$refs.editForm.edit(record)">编辑</a>
-          <a-divider type="vertical" v-if="hasPerm('sssbatch:edit') & hasPerm('sssbatch:delete')" /> -->
+          <a  @click="$refs.detailForm.show(record.id)">详情</a>
+          <a-divider type="vertical" v-if="hasPerm('sssbatch:delete')" />
           <a-popconfirm v-if="hasPerm('sssbatch:delete')" placement="topRight" title="确认删除？"
             @confirm="() => singleDelete(record)">
             <a>删除</a>
@@ -430,11 +428,11 @@
        * 单个删除
        */
       singleDelete(record) {
-        // 检查波次状态
-        if (record.batchStatus !== 5) {
-          this.$message.warning('只能删除未开始状态的波次！');
-          return;
-        }
+        // // 检查波次状态
+        // if (record.batchStatus !== 5) {
+        //   this.$message.warning('只能删除未开始状态的波次！');
+        //   return;
+        // }
 
         const param = [{ 'id': record.id }]
         this.sssBatchDelete(param)
@@ -444,12 +442,12 @@
        * 批量删除
        */
       batchDelete() {
-        // 检查所有选中的订单状态是否都为5（未开始）
-        const canDelete = this.selectedRows.every(record => record.batchStatus === 5);
-        if (!canDelete) {
-          this.$message.warning('只能删除未开始状态的订单！');
-          return;
-        }
+        // // 检查所有选中的订单状态是否都为5（未开始）
+        // const canDelete = this.selectedRows.every(record => record.batchStatus === 5);
+        // if (!canDelete) {
+        //   this.$message.warning('只能删除未开始状态的订单！');
+        //   return;
+        // }
 
         const paramIds = this.selectedRowKeys.map((d) => ({ 'id': d }))
         this.sssBatchDelete(paramIds)

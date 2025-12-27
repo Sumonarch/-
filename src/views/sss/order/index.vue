@@ -1,6 +1,6 @@
 <template>
   <div>
-    <x-card v-if="hasPerm('sssorder:page')">
+    <x-card>
       <div slot="content" class="table-page-search-wrapper">
         <a-form layout="inline">
           <a-row :gutter="48">
@@ -232,12 +232,6 @@
             scopedSlots: { customRender: 'mustReplenish' },
             width: 90, // 布尔值显示（是/否），窄宽
           },
-          {
-            title: '操作',
-            key: 'action',
-            width: 150, // 固定操作列宽度，避免按钮挤压
-            scopedSlots: { customRender: 'action' }
-          }
         ],
 
         // 子表格列定义 - 订单详情
@@ -298,10 +292,17 @@
         return this.selectedRowKeys.length > 0;
       }
     },
-
     created() {
       this.sysDictTypeDropDown()
       this.loadTableData()
+      if (hasPerm('sssorder:delete')) {
+        this.columns.push({
+          title: '操作',
+          width: '150px',
+          dataIndex: 'action',
+          scopedSlots: { customRender: 'action' }
+        })
+      }
     },
 
     methods: {
@@ -446,11 +447,11 @@
        * 单个删除
        */
       singleDelete(record) {
-        // 检查订单状态是否为6（未开始）
-        if (record.orderStatus !== 6 && record.orderStatus !== 5) {
-          this.$message.warning('只能删除未开始状态的订单！');
-          return;
-        }
+        // // 检查订单状态是否为6（未开始）
+        // if (record.orderStatus !== 6 && record.orderStatus !== 5) {
+        //   this.$message.warning('只能删除未开始状态的订单！');
+        //   return;
+        // }
 
         const param = [{ 'id': record.id }]
         this.sssOrderDelete(param)
@@ -459,12 +460,12 @@
        * 批量删除
        */
       batchDelete() {
-        //所有选中订单必须是 5 或 6 才能删除
-        const canDelete = this.selectedRows.every(record => record.orderStatus === 6 || record.orderStatus === 5);
-        if (!canDelete) {
-          this.$message.warning('只能删除未开始状态的订单！');
-          return;
-        }
+        // //所有选中订单必须是 5 或 6 才能删除
+        // const canDelete = this.selectedRows.every(record => record.orderStatus === 6 || record.orderStatus === 5);
+        // if (!canDelete) {
+        //   this.$message.warning('只能删除未开始状态的订单！');
+        //   return;
+        // }
 
         const paramIds = this.selectedRowKeys.map((d) => ({ 'id': d }))
         this.sssOrderDelete(paramIds)

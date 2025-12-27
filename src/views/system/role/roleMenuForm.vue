@@ -19,6 +19,7 @@
             v-model="checkedKeys"
             multiple
             checkable
+            checkStrictly="true"
             :auto-expand-parent="autoExpandParent"
             :expanded-keys="expandedKeys"
             :tree-data="menuTreeData"

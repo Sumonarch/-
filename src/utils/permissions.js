@@ -18,8 +18,10 @@ export function actionToObject (json) {
 export function hasBtnPermission (permission) {
   const myBtns = store.getters.buttons
   const admintype = store.getters.admintype
+  const userInfo = store.getters.userInfo
   // eslint-disable-next-line eqeqeq
-  if (admintype == '1') {
+  //超级管理员，全部返回，但是由于后端没有搞清楚权限问题，将账号都设为了超级管理员，所以由OperationLock来控制两个特殊的删除按钮显示
+  if (admintype == '1'&&userInfo.OperationLock==false) {
      return true
   }
   return myBtns.indexOf(permission) > -1

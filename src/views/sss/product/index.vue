@@ -1,6 +1,6 @@
 <template>
   <div>
-    <x-card v-if="hasPerm('sssproduct:page')">
+    <x-card >
       <div slot="content" class="table-page-search-wrapper">
         <a-form layout="inline">
           <a-row :gutter="48">
@@ -32,7 +32,7 @@
           showTotal: (total) => `共 ${total} 条` 
         }"
       >
-        <template slot="operator" v-if="hasPerm('sssproduct:import')">
+        <template slot="operator" >
           <a-button @click="handleImport" icon="upload" type="primary">导入</a-button>
           <a-button 
             type="primary" 
@@ -48,18 +48,18 @@
             选择导出
           </a-button>
           <a-button style="margin-left: 10px" type="primary" :disabled="selectedRowKeys.length < 1"
-            v-if="hasPerm('sssproduct:clearError')" @click="clearError">
+             @click="clearError">
             <a-icon type="rest" />清除错误信息
           </a-button>
           <a-button style="margin-left: 10px" type="danger" :disabled="selectedRowKeys.length < 1"
-            v-if="hasPerm('sssproduct:delete')" @click="batchDelete">
+             @click="batchDelete">
             <a-icon type="delete" />批量删除
           </a-button>
         </template>
         <span slot="action" slot-scope="text, record">
-          <a v-if="hasPerm('sssproduct:edit')" @click="$refs.editForm.edit(record)">编辑</a>
-          <a-divider type="vertical" v-if="hasPerm('sssproduct:edit') & hasPerm('sssproduct:delete')" />
-          <a-popconfirm v-if="hasPerm('sssproduct:delete')" placement="topRight" title="确认删除？"
+          <a  @click="$refs.editForm.edit(record)">编辑</a>
+          <a-divider type="vertical"  />
+          <a-popconfirm  placement="topRight" title="确认删除？"
             @confirm="() => singleDelete(record)">
             <a>删除</a>
           </a-popconfirm>
@@ -133,7 +133,7 @@
     },
 
     created() {
-      if (this.hasPerm('sssproduct:edit') || this.hasPerm('sssproduct:delete')) {
+      if (true) {
         this.columns.push({
           title: '操作',
           width: '150px',

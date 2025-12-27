@@ -1,6 +1,6 @@
 <template>
   <div>
-    <x-card v-if="hasPerm('ssspackinginfo:page')">
+    <x-card>
       <div slot="content" class="table-page-search-wrapper">
         <a-form layout="inline">
           <a-row :gutter="48">
@@ -34,7 +34,7 @@
     </x-card>
     <a-card :bordered="false">
       <div style="margin-bottom: 16px">
-        <a-button style="margin-left: 10px" type="danger" :disabled="!hasSelected" v-if="hasPerm(':delete')"
+        <a-button style="margin-left: 10px" type="danger" :disabled="!hasSelected" 
           @click="batchDelete">
           <a-icon type="delete" />批量删除
         </a-button>
@@ -51,7 +51,7 @@
           @change="handleTableChange">
           <!-- 主表操作列 -->
           <span slot="action" slot-scope="text, record">
-            <a-popconfirm v-if="hasPerm('ssspackinginfo:delete')" placement="topRight" title="确认删除？"
+            <a-popconfirm  placement="topRight" title="确认删除？"
               @confirm="() => singleDelete(record)">
               <a>删除</a>
             </a-popconfirm>

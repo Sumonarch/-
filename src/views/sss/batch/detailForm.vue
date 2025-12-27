@@ -164,12 +164,6 @@ export default {
           dataIndex: 'mustReplenish',
           scopedSlots: { customRender: 'mustReplenish' },
         },
-        {
-          title: '操作',
-          width: 100, 
-          dataIndex: 'action',
-          scopedSlots: { customRender: 'action' }
-        },
       ],
       
       // 子表格列定义 - 订单明细
@@ -215,7 +209,16 @@ export default {
       ],
     }
   },
-
+  created() {
+      if (hasPerm('sssorder:delete')) {
+        this.columns.push({
+          title: '操作',
+          width: '150px',
+          dataIndex: 'action',
+          scopedSlots: { customRender: 'action' }
+        })
+      }
+    },
   methods: {
     /**
      * 显示弹窗
