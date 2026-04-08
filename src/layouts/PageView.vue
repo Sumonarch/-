@@ -1,5 +1,5 @@
 <template>
-  <div :style="!$route.meta.hiddenHeaderContent ? 'margin: -24px -24px 0px;' : null">
+  <div :style="!$route.meta.hiddenHeaderContent ? {} : null">
     <!-- pageHeader , route meta :true on hide -->
     <page-header v-if="!$route.meta.hiddenHeaderContent" :title="pageTitle" :logo="logo" :avatar="avatar">
       <slot slot="action" name="action"></slot>
@@ -38,7 +38,7 @@
           <keep-alive v-if="multiTab">
             <router-view ref="content" />
           </keep-alive>
-          <router-view v-else ref="content" style="margin: -12px -14px 0;"/>
+          <router-view v-else ref="content"/>
         </slot>
       </div>
     </div>

@@ -16,4 +16,4 @@ export const setDocumentTitle = function (title) {
   }
 }
 
-export const domTitle = '分拣系统'
+export const domTitle = '智能仓储管理系统'

@@ -23,8 +23,24 @@ const constantRouterComponents = {
   'NotificationSettings': () => import('@/views/system/account/settings/Notification'),
 
   // 默认首页
-  'Console': () => import('@/views/system/index/welcome')
+  'Console': () => import('@/views/system/index/welcome'),
+
+  // 堆垛机任务（与动态菜单 component 字段一致，优先走预加载）
+  'wcs/StackerCraneTask/index': () => import('@/views/wcs/StackerCraneTask/index.vue')
 }
+
+/** 无需在后台菜单配置的固定页面，登录生成路由时自动并入 */
+const staticExtraMenus = [
+  {
+    id: 999991,
+    pid: '00000000-0000-0000-0000-000000000000',
+    key: 'stackerCraneTask',
+    name: 'stackerCraneTask',
+    path: '/wcs/stackerCraneTask',
+    component: 'wcs/StackerCraneTask/index',
+    meta: { title: '堆垛机任务', icon: 'deployment-unit', show: true }
+  }
+]
 
 // 前端未找到页面路由（固定不用改）、原来为 /404
 const notFoundRouter = {
@@ -158,7 +174,12 @@ const rootRouter = {
  */
 export const generatorDynamicRouter = (data) => {
   return new Promise((resolve, reject) => {
-    const resNav = data.antDesignmenus
+    const resNav = [...((data && data.antDesignmenus) || [])]
+    staticExtraMenus.forEach((m) => {
+      if (!resNav.some((x) => x.path === m.path || x.key === m.key)) {
+        resNav.push(m)
+      }
+    })
     const menuNav = []
     const childrenNav = []
     //      后端数据, 根级树数组,  根级 PID
@@ -203,7 +224,7 @@ export const generator = (routerMap, parent) => {
       meta: {
         title: title,
         icon: icon || undefined,
-        // hiddenHeaderContent: hiddenHeaderContent,
+        hiddenHeaderContent: true, // 隐藏面包屑和页面标题
         target: target,
         link: link
       }
@@ -214,7 +235,7 @@ export const generator = (routerMap, parent) => {
     }
     // 是否设置了隐藏子菜单
     if (hideChildren) {
-      currentRouter.hideChildrenInMenu = true
+      currentRouter.hideChildrenInMenu = false
     }
     // 为了防止出现后端返回结果不规范，处理有可能出现拼接出两个 反斜杠
     if (!currentRouter.path.startsWith('http')) {
@@ -224,8 +245,18 @@ export const generator = (routerMap, parent) => {
     item.redirect && (currentRouter.redirect = item.redirect)
     // 是否有子菜单，并递归处理
     if (item.children && item.children.length > 0) {
+      // 去重子菜单，避免重复的路由
+      const uniqueChildren = []
+      const childPathMap = {}
+      item.children.forEach(child => {
+        const childPath = child.path || `${currentRouter.path}/${child.key}`
+        if (!childPathMap[childPath]) {
+          childPathMap[childPath] = true
+          uniqueChildren.push(child)
+        }
+      })
       // Recursion
-      currentRouter.children = generator(item.children, currentRouter)
+      currentRouter.children = generator(uniqueChildren, currentRouter)
     }
     return currentRouter
   })
@@ -238,23 +269,29 @@ export const generator = (routerMap, parent) => {
  * @param parentId 父ID
  */
 const listToTree = (list, tree, parentId) => {
+  const itemMap = {} // 用于去重
   list.forEach(item => {
     // 判断是否为父级菜单
     // eslint-disable-next-line eqeqeq
     if (item.pid == parentId) {
-      const child = {
-        ...item,
-        key: item.key || item.name,
-        children: []
+      // 去重，避免重复的菜单
+      const itemKey = item.key || item.name || item.path
+      if (!itemMap[itemKey]) {
+        itemMap[itemKey] = true
+        const child = {
+          ...item,
+          key: item.key || item.name,
+          children: []
+        }
+        // 迭代 list， 找到当前菜单相符合的所有子菜单
+        listToTree(list, child.children, item.id)
+        // 删掉不存在 children 值的属性
+        if (child.children.length <= 0) {
+          delete child.children
+        }
+        // 加入到树中
+        tree.push(child)
       }
-      // 迭代 list， 找到当前菜单相符合的所有子菜单
-      listToTree(list, child.children, item.id)
-      // 删掉不存在 children 值的属性
-      if (child.children.length <= 0) {
-        delete child.children
-      }
-      // 加入到树中
-      tree.push(child)
     }
   })
 }

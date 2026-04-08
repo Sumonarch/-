@@ -27,10 +27,20 @@ export default {
       // this.breadList.push({name: 'index', path: '/dashboard/', meta: {title: '首页'}})
 
       this.name = this.$route.name
+      
+      // 去重，避免重复的面包屑
+      const uniqueRoutes = []
+      const routeMap = {}
+      
+      // 确保只添加有title的路由
       this.$route.matched.forEach(item => {
-        // item.name !== 'index' && this.breadList.push(item)
-        this.breadList.push(item)
+        if (item.meta && item.meta.title && !routeMap[item.path]) {
+          routeMap[item.path] = true
+          uniqueRoutes.push(item)
+        }
       })
+      
+      this.breadList = uniqueRoutes
     }
   },
   watch: {
