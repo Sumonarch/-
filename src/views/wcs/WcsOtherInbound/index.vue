@@ -44,6 +44,9 @@
           showTotal: (total) => `共 ${total} 条` 
         }"
       >
+        <span slot="orderCodeLink" slot-scope="text, record">
+          <a @click="showDetail(record)">{{ text }}</a>
+        </span>
         <template slot="operator" >
           <a-button @click="handleAdd" icon="plus" type="primary">新增</a-button>
           <a-button @click="handleImport" icon="upload" type="primary" style="margin-left: 10px">导入</a-button>
@@ -66,8 +69,6 @@
           </a-button>
         </template>
         <span slot="action" slot-scope="text, record">
-          <a @click="showDetail(record)">明细</a>
-          <a-divider type="vertical" />
           <a-dropdown>
             <a class="ant-dropdown-link">
               更多 <a-icon type="down" />
@@ -76,7 +77,7 @@
               <a-menu-item>
                 <a @click="$refs.editForm.edit(record)">编辑</a>
               </a-menu-item>
-              <a-menu-item v-if="record.status === '0'">
+              <a-menu-item v-if="!isAudited(record.status)">
                 <a-popconfirm placement="topRight" title="确认审核当前单据？" @confirm="() => audit(record)">
                   <a>审核</a>
                 </a-popconfirm>
@@ -84,6 +85,11 @@
               <a-menu-item v-else>
                 <a-popconfirm placement="topRight" title="确认反审核当前单据？" @confirm="() => unAudit(record)">
                   <a>反审核</a>
+                </a-popconfirm>
+              </a-menu-item>
+              <a-menu-item v-if="isAudited(record.status)">
+                <a-popconfirm placement="topRight" title="按明细向堆垛机重新下发任务（需 Modbus 已启用）？" @confirm="() => redispatchStacker(record)">
+                  <a>重新下发堆垛任务</a>
                 </a-popconfirm>
               </a-menu-item>
               <a-menu-item>
@@ -95,7 +101,7 @@
           </a-dropdown>
         </span>
         <span slot="status" slot-scope="text">
-          <a-tag :color="text === '1' ? 'green' : 'red'">{{ text === '1' ? '已审核' : '未审核' }}</a-tag>
+          <a-tag :color="isAudited(text) ? 'green' : 'red'">{{ isAudited(text) ? '已审核' : '未审核' }}</a-tag>
         </span>
       </s-table>
       <import-form ref="importForm" @ok="handleOk" />
@@ -114,7 +120,7 @@
             <a-descriptions-item label="入库类型">{{ currentRecord.inboundType || '无' }}</a-descriptions-item>
             <a-descriptions-item label="供应商">{{ currentRecord.supplier || '无' }}</a-descriptions-item>
             <a-descriptions-item label="入库日期">{{ currentRecord.inboundDate || '无' }}</a-descriptions-item>
-            <a-descriptions-item label="状态">{{ currentRecord.status === '1' ? '已审核' : '未审核' }}</a-descriptions-item>
+            <a-descriptions-item label="状态">{{ isAudited(currentRecord.status) ? '已审核' : '未审核' }}</a-descriptions-item>
             <a-descriptions-item label="总数量">{{ currentRecord.totalQuantity || 0 }}</a-descriptions-item>
             <a-descriptions-item label="描述" :span="2">{{ currentRecord.description || '无' }}</a-descriptions-item>
             <a-descriptions-item label="备注" :span="2">{{ currentRecord.remark || '无' }}</a-descriptions-item>
@@ -132,7 +138,7 @@
 
 <script>
   import { STable, XCard, XDown } from '@/components'
-  import { wcsOtherInboundPage, wcsOtherInboundDelete, wcsOtherInboundExport, wcsOtherInboundExportSelected, wcsOtherInboundAudit, wcsOtherInboundUnAudit } from '@/api/modular/wcs/WcsOtherInbound'
+  import { wcsOtherInboundPage, wcsOtherInboundDelete, wcsOtherInboundExport, wcsOtherInboundExportSelected, wcsOtherInboundAudit, wcsOtherInboundUnAudit, wcsOtherInboundRedispatchStackerTasks } from '@/api/modular/wcs/WcsOtherInbound'
   import importForm from './importForm'
   import editForm from './editForm'
 
@@ -153,7 +159,8 @@
         columns: [
           {
             title: '入库单号',
-            dataIndex: 'orderCode'
+            dataIndex: 'orderCode',
+            scopedSlots: { customRender: 'orderCodeLink' }
           },
           {
             title: '新增时间',
@@ -270,6 +277,10 @@
     },
 
     methods: {
+      /** 后端存「已审核」，旧前端曾用 1/0 */
+      isAudited (status) {
+        return status === '已审核' || status === '1'
+      },
       handleAdd() {
         this.$refs.editForm.add()
       },
@@ -381,6 +392,18 @@
           }
         }).catch((err) => {
           this.$message.error('反审核错误：' + err.message)
+        })
+      },
+
+      redispatchStacker (record) {
+        wcsOtherInboundRedispatchStackerTasks({ id: record.id }).then((res) => {
+          if (res.success) {
+            this.$message.success(res.message || '已重新下发堆垛任务')
+          } else {
+            this.$message.error(res.message || '下发失败')
+          }
+        }).catch((err) => {
+          this.$message.error((err && err.message) || '下发失败')
         })
       }
     }

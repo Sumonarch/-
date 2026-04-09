@@ -26,7 +26,8 @@ const constantRouterComponents = {
   'Console': () => import('@/views/system/index/welcome'),
 
   // 堆垛机任务（与动态菜单 component 字段一致，优先走预加载）
-  'wcs/StackerCraneTask/index': () => import('@/views/wcs/StackerCraneTask/index.vue')
+  'wcs/StackerCraneTask/index': () => import('@/views/wcs/StackerCraneTask/index.vue'),
+  'wcs/WcsMaterialStockFlow/index': () => import('@/views/wcs/WcsMaterialStockFlow/index.vue')
 }
 
 /** 无需在后台菜单配置的固定页面，登录生成路由时自动并入 */
@@ -39,6 +40,26 @@ const staticExtraMenus = [
     path: '/wcs/stackerCraneTask',
     component: 'wcs/StackerCraneTask/index',
     meta: { title: '堆垛机任务', icon: 'deployment-unit', show: true }
+  },
+  // 物料分组（父级 RouteView + 子页）；使用字符串 id，避免与后台数字菜单 id 冲突
+  {
+    id: 'static-wcs-logistics',
+    pid: '00000000-0000-0000-0000-000000000000',
+    key: 'logisticsWcsGroup',
+    name: 'logisticsWcsGroup',
+    path: '/logistics-wcs',
+    component: 'RouteView',
+    redirect: '/logistics-wcs/stock-flow',
+    meta: { title: '物料', icon: 'car', show: true }
+  },
+  {
+    id: 'static-wcs-stock-flow',
+    pid: 'static-wcs-logistics',
+    key: 'wcsLogisticsStockFlow',
+    name: 'wcsLogisticsStockFlow',
+    path: '/logistics-wcs/stock-flow',
+    component: 'wcs/WcsMaterialStockFlow/index',
+    meta: { title: '物料库存流水', icon: 'unordered-list', show: true }
   }
 ]
 

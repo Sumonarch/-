@@ -44,6 +44,9 @@
           showTotal: (total) => `共 ${total} 条` 
         }"
       >
+        <span slot="orderCodeLink" slot-scope="text, record">
+          <a @click="showDetail(record)">{{ text }}</a>
+        </span>
         <template slot="operator" >
           <a-button @click="handleAdd" icon="plus" type="primary">新增</a-button>
           <a-button @click="handleImport" icon="upload" type="primary" style="margin-left: 10px">导入</a-button>
@@ -67,8 +70,6 @@
           </a-button>
         </template>
         <span slot="action" slot-scope="text, record">
-          <a @click="showDetail(record)">明细</a>
-          <a-divider type="vertical" />
           <a-dropdown>
             <a class="ant-dropdown-link">
               更多 <a-icon type="down" />
@@ -155,7 +156,8 @@
         columns: [
           {
             title: '入库单号',
-            dataIndex: 'orderCode'
+            dataIndex: 'orderCode',
+            scopedSlots: { customRender: 'orderCodeLink' }
           },
           {
             title: '新增时间',
@@ -354,9 +356,6 @@
       },
       handleOk() {
         this.$refs.table.refresh()
-      },
-      showDetail(record) {
-        this.$refs.detail.show(record)
       },
       // 审核
       audit(record) {

@@ -45,6 +45,17 @@ export function sssOrderDelete (parameter) {
 }
 
 /**
+ * 批量审核订单
+ */
+export function sssOrderAudit (parameter) {
+  return axios({
+    url: '/sssOrder/audit',
+    method: 'post',
+    data: parameter
+  })
+}
+
+/**
  * 导入
  */
 export function sssOrderImport(parameter) {

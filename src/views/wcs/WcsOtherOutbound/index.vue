@@ -44,6 +44,9 @@
           showTotal: (total) => `共 ${total} 条` 
         }"
       >
+        <span slot="orderCodeLink" slot-scope="text, record">
+          <a @click="showDetail(record)">{{ text }}</a>
+        </span>
         <template slot="operator" >
           <a-button @click="handleAdd" icon="plus" type="primary">新增</a-button>
           <a-button @click="handleImport" icon="upload" type="primary" style="margin-left: 10px">导入</a-button>
@@ -66,8 +69,6 @@
           </a-button>
         </template>
         <span slot="action" slot-scope="text, record">
-          <a @click="showDetail(record)">明细</a>
-          <a-divider type="vertical" />
           <a-dropdown>
             <a class="ant-dropdown-link">
               更多 <a-icon type="down" />
@@ -76,7 +77,7 @@
               <a-menu-item>
                 <a @click="$refs.editForm.edit(record)">编辑</a>
               </a-menu-item>
-              <a-menu-item v-if="record.status === '0'">
+              <a-menu-item v-if="!isAudited(record.status)">
                 <a-popconfirm placement="topRight" title="确认审核当前单据？" @confirm="() => audit(record)">
                   <a>审核</a>
                 </a-popconfirm>
@@ -84,6 +85,11 @@
               <a-menu-item v-else>
                 <a-popconfirm placement="topRight" title="确认反审核当前单据？" @confirm="() => unAudit(record)">
                   <a>反审核</a>
+                </a-popconfirm>
+              </a-menu-item>
+              <a-menu-item v-if="isAudited(record.status)">
+                <a-popconfirm placement="topRight" title="按明细向堆垛机重新下发任务（需 Modbus 已启用）？" @confirm="() => redispatchStacker(record)">
+                  <a>重新下发堆垛任务</a>
                 </a-popconfirm>
               </a-menu-item>
               <a-menu-item>
@@ -95,7 +101,7 @@
           </a-dropdown>
         </span>
         <span slot="status" slot-scope="text">
-          <a-tag :color="text === '1' ? 'green' : 'red'">{{ text === '1' ? '已审核' : '未审核' }}</a-tag>
+          <a-tag :color="isAudited(text) ? 'green' : 'red'">{{ isAudited(text) ? '已审核' : '未审核' }}</a-tag>
         </span>
       </s-table>
       <import-form ref="importForm" @ok="handleOk" />
@@ -106,15 +112,17 @@
         placement="right"
         width="50%"
         :visible="detailVisible"
+        :destroyOnClose="true"
         @close="detailVisible = false"
       >
+        <a-spin :spinning="detailLoading">
         <div v-if="currentRecord">
           <a-descriptions title="出库单信息" bordered>
             <a-descriptions-item label="出库单号">{{ currentRecord.orderCode }}</a-descriptions-item>
             <a-descriptions-item label="出库类型">{{ currentRecord.outboundType || '无' }}</a-descriptions-item>
             <a-descriptions-item label="客户">{{ currentRecord.customer || '无' }}</a-descriptions-item>
             <a-descriptions-item label="出库日期">{{ currentRecord.outboundDate || '无' }}</a-descriptions-item>
-            <a-descriptions-item label="状态">{{ currentRecord.status === '1' ? '已审核' : '未审核' }}</a-descriptions-item>
+            <a-descriptions-item label="状态">{{ isAudited(currentRecord.status) ? '已审核' : '未审核' }}</a-descriptions-item>
             <a-descriptions-item label="总数量">{{ currentRecord.totalQuantity || 0 }}</a-descriptions-item>
             <a-descriptions-item label="描述" :span="2">{{ currentRecord.description || '无' }}</a-descriptions-item>
             <a-descriptions-item label="备注" :span="2">{{ currentRecord.remark || '无' }}</a-descriptions-item>
@@ -123,8 +131,18 @@
           <a-divider>明细列表</a-divider>
           <a-table :columns="detailColumns" :data-source="currentRecord.details" rowKey="id" :pagination="false">
             <span slot="quantity" slot-scope="text">{{ text }}</span>
+            <span slot="detailReturnSlot" slot-scope="text, row">
+              <a-button
+                v-if="isAudited(currentRecord.status) && row.isPartialOutbound"
+                type="link"
+                size="small"
+                @click="dispatchReturnToSlot(row)"
+              >送回原库位</a-button>
+              <span v-else style="color: #999;">—</span>
+            </span>
           </a-table>
         </div>
+        </a-spin>
       </a-drawer>
     </a-card>
   </div>
@@ -132,7 +150,7 @@
 
 <script>
   import { STable, XCard, XDown } from '@/components'
-  import { wcsOtherOutboundPage, wcsOtherOutboundDelete, wcsOtherOutboundExport, wcsOtherOutboundExportSelected, wcsOtherOutboundAudit, wcsOtherOutboundUnAudit } from '@/api/modular/wcs/WcsOtherOutbound'
+  import { wcsOtherOutboundPage, wcsOtherOutboundDelete, wcsOtherOutboundExport, wcsOtherOutboundExportSelected, wcsOtherOutboundAudit, wcsOtherOutboundUnAudit, wcsOtherOutboundGetById, wcsOtherOutboundDispatchReturnToSlot, wcsOtherOutboundRedispatchStackerTasks } from '@/api/modular/wcs/WcsOtherOutbound'
   import importForm from './importForm'
   import editForm from './editForm'
 
@@ -152,7 +170,8 @@
         columns: [
           {
             title: '出库单号',
-            dataIndex: 'orderCode'
+            dataIndex: 'orderCode',
+            scopedSlots: { customRender: 'orderCodeLink' }
           },
           {
             title: '新增时间',
@@ -225,6 +244,7 @@
         },
         // 明细抽屉相关
         detailVisible: false,
+        detailLoading: false,
         currentRecord: null,
         detailColumns: [
           {
@@ -248,6 +268,10 @@
             dataIndex: 'quantity'
           },
           {
+            title: '当前库位库存',
+            dataIndex: 'locationInventoryQuantity'
+          },
+          {
             title: '单位',
             dataIndex: 'unit'
           },
@@ -258,6 +282,12 @@
           {
             title: '备注',
             dataIndex: 'remark'
+          },
+          {
+            title: '操作',
+            key: 'returnAction',
+            width: 120,
+            scopedSlots: { customRender: 'detailReturnSlot' }
           }
         ]
       }
@@ -266,14 +296,60 @@
 
 
     methods: {
+      isAudited (status) {
+        return status === '已审核' || status === '1'
+      },
       handleAdd() {
         this.$refs.editForm.add()
       },
 
-      // 显示明细
-      showDetail(record) {
-        this.currentRecord = record
+      // 显示明细（拉取详情以带出部分出库、库存等字段）
+      async showDetail (record) {
         this.detailVisible = true
+        this.detailLoading = true
+        this.currentRecord = null
+        try {
+          const res = await wcsOtherOutboundGetById({ id: record.id })
+          if (res.success && res.data) {
+            const d = res.data
+            this.currentRecord = {
+              ...d,
+              orderCode: d.orderNo || d.orderCode,
+              details: d.details || []
+            }
+          } else {
+            this.currentRecord = { ...record, orderCode: record.orderNo || record.orderCode, details: record.details || [] }
+          }
+        } catch (e) {
+          this.currentRecord = { ...record, orderCode: record.orderNo || record.orderCode, details: record.details || [] }
+          this.$message.warning('加载详情失败，已显示列表缓存数据')
+        } finally {
+          this.detailLoading = false
+        }
+      },
+
+      async dispatchReturnToSlot (row) {
+        if (!row || !row.id) return
+        this.detailLoading = true
+        try {
+          const res = await wcsOtherOutboundDispatchReturnToSlot({ id: row.id })
+          if (res.success) {
+            this.$message.success(res.message || '已下发送回原库位任务')
+            if (this.currentRecord && this.currentRecord.id) {
+              const r = await wcsOtherOutboundGetById({ id: this.currentRecord.id })
+              if (r.success && r.data) {
+                const d = r.data
+                this.currentRecord = { ...d, orderCode: d.orderNo || d.orderCode, details: d.details || [] }
+              }
+            }
+          } else {
+            this.$message.error(res.message || '下发失败')
+          }
+        } catch (e) {
+          this.$message.error((e && e.message) || '下发失败')
+        } finally {
+          this.detailLoading = false
+        }
       },
 
       handleImport() {
@@ -376,6 +452,18 @@
           }
         }).catch((err) => {
           this.$message.error('反审核错误：' + err.message)
+        })
+      },
+
+      redispatchStacker (record) {
+        wcsOtherOutboundRedispatchStackerTasks({ id: record.id }).then((res) => {
+          if (res.success) {
+            this.$message.success(res.message || '已重新下发堆垛任务')
+          } else {
+            this.$message.error(res.message || '下发失败')
+          }
+        }).catch((err) => {
+          this.$message.error((err && err.message) || '下发失败')
         })
       }
     }

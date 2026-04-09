@@ -41,7 +41,7 @@
 
       <!-- 库位显示区域 -->
       <div>
-        <h3>库位选择</h3>
+        <h3>库位选择（选填，不选则审核入库时自动分配）</h3>
         <div class="location-container">
           <!-- 第一行：A2-1-1-1至A2-1-1-5 -->
           <div class="location-row">
@@ -174,6 +174,7 @@ export default {
       wcsLocationPage({ pageNo: 1, pageSize: 10 }).then(res => {
         if (res.success && res.data && res.data.rows) {
           this.locationList = res.data.rows.map(item => ({
+            id: item.id,
             code: item.locationCode,
             name: item.locationName
           }))
@@ -326,17 +327,16 @@ export default {
         this.$message.warning('请先扫码添加物料')
         return
       }
-      if (!this.selectedLocation) {
-        this.$message.warning('请选择库位')
-        return
-      }
-      
       this.confirmLoading = true
+      const matchedLoc = this.selectedLocation
+        ? this.locationList.find(l => l.code === this.selectedLocation)
+        : null
       const details = this.materialList.map(item => ({
         materialCode: item.materialCode,
         materialName: item.materialName,
         specification: item.specification,
-        locationCode: this.selectedLocation,
+        locationId: matchedLoc ? matchedLoc.id : null,
+        locationCode: this.selectedLocation || null,
         quantity: item.quantity,
         unit: item.unit,
         batchNo: '',

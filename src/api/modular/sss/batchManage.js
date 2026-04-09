@@ -56,6 +56,17 @@ export function getPrintData (parameter) {
 }
 
 /**
+ * 由已审核订单生成波次
+ */
+export function sssBatchCreateFromOrders (parameter) {
+  return axios({
+    url: '/sssBatch/createFromOrders',
+    method: 'post',
+    data: parameter
+  })
+}
+
+/**
  * 导出选中
  */
 // export function sssBatchExport(parameter) {

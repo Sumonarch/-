@@ -145,3 +145,14 @@ export function wcsOtherInboundUnAudit (parameter) {
     data: parameter
   })
 }
+
+/**
+ * 已审核入库单：重新下发堆垛任务
+ */
+export function wcsOtherInboundRedispatchStackerTasks (parameter) {
+  return axios({
+    url: '/wcsOtherInbound/RedispatchStackerTasks',
+    method: 'post',
+    data: parameter
+  })
+}

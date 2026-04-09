@@ -36,13 +36,13 @@
               :labelCol="labelCol"
               :wrapperCol="wrapperCol"
               has-feedback
+              extra="选填；同一入库单所有明细共用此库位。不选则在保存/审核时按首行物料规则自动分配一个库位并写入全部明细"
             >
               <a-select
                 style="width: 100%;"
-                placeholder="请选择库位编码" 
-                v-decorator="['locationCode', {
-                  rules: [{required: true, message: '请选择库位编码！'}]
-                }]"
+                allow-clear
+                placeholder="不选则审核时自动分配空闲库位"
+                v-decorator="['locationCode']"
                 @change="handleLocationChange"
               >
                 <a-select-option v-for="item in locationList" :key="item.locationCode" :value="item.locationCode">
@@ -239,6 +239,8 @@ export default {
       this.visible = true
       this.form.resetFields()
       this.materialListData = []
+      // 每次打开弹窗都刷新库位，避免新增库位后下拉不更新
+      this.getLocationList()
       // 生成单号
       wcsOtherInboundGenerateOrderNo().then((res) => {
         if (res.success) {
@@ -352,6 +354,13 @@ export default {
     },
 
     handleLocationChange (locationCode) {
+      if (!locationCode) {
+        this.form.setFieldsValue({
+          locationName: '',
+          area: ''
+        })
+        return
+      }
       const location = this.locationList.find(item => item.locationCode === locationCode)
       if (location) {
         this.form.setFieldsValue({
@@ -372,9 +381,11 @@ export default {
             return
           }
           
-          // 查找选中的库位信息
-          const location = this.locationList.find(item => item.locationCode === values.locationCode)
-          
+          // 查找选中的库位信息（未选则审核时自动分配）
+          const location = values.locationCode
+            ? this.locationList.find(item => item.locationCode === values.locationCode)
+            : null
+
           // 计算总数量
           const totalQuantity = this.materialListData.reduce((sum, item) => sum + (item.quantity || 0), 0)
           
@@ -396,8 +407,8 @@ export default {
                 materialName: item.materialName,
                 specification: item.specification,
                 locationId: location ? location.id : null,
-                locationCode: values.locationCode,
-                locationName: values.locationName,
+                locationCode: location ? values.locationCode : null,
+                locationName: location ? values.locationName : null,
                 quantity: item.quantity,
                 unit: item.unit,
                 batchNo: '',

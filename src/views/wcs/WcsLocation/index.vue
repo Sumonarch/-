@@ -15,6 +15,16 @@
               </a-form-item>
             </a-col>
             <a-col :md="8" :sm="24">
+              <a-form-item label="库区">
+                <a-select v-model="queryParam.area" allow-clear placeholder="全部" style="width: 100%">
+                  <a-select-option value="A">A（左仓）</a-select-option>
+                  <a-select-option value="B">B（右仓）</a-select-option>
+                </a-select>
+              </a-form-item>
+            </a-col>
+          </a-row>
+          <a-row :gutter="48">
+            <a-col :md="24" :sm="24">
               <a-button type="primary" @click="$refs.table.refresh(true)">查询</a-button>
               <a-button style="margin-left: 8px" @click="() => queryParam = {}">重置</a-button>
             </a-col>
@@ -32,6 +42,9 @@
           showTotal: (total) => `共 ${total} 条` 
         }"
       >
+        <template slot="locationCodeLink" slot-scope="text, record">
+          <a @click="openLocationDetail(record)">{{ text }}</a>
+        </template>
         <template slot="operator" >
           <a-button @click="handleAdd" icon="plus" type="primary">新增</a-button>
           <a-button @click="handleImport" icon="upload" type="primary" style="margin-left: 10px">导入</a-button>
@@ -54,22 +67,86 @@
           </a-button>
         </template>
         <span slot="action" slot-scope="text, record">
-          <a  @click="$refs.editForm.edit(record)">编辑</a>
-          <a-divider type="vertical"  />
-          <a-popconfirm  placement="topRight" title="确认删除？"
+          <a @click="$refs.editForm.edit(record)">编辑</a>
+          <a-divider type="vertical" />
+          <a-popconfirm placement="topRight" title="确认删除？"
             @confirm="() => singleDelete(record)">
             <a>删除</a>
           </a-popconfirm>
         </span>
         <span slot="status" slot-scope="text">
-          <a-tag :color="text === '1' ? 'green' : 'red'">{{ text === '1' ? '启用' : '禁用' }}</a-tag>
+          <a-tag :color="locationStatusColor(text)">{{ text || '—' }}</a-tag>
+        </span>
+        <span slot="enableTag" slot-scope="text">
+          <a-tag :color="text == 1 ? 'green' : 'red'">{{ text == 1 ? '可用' : '禁用' }}</a-tag>
+        </span>
+        <span slot="lockType" slot-scope="text">
+          <a-tag :color="lockTypeColor(text)">{{ lockTypeText(text) }}</a-tag>
         </span>
         <span slot="hasInventory" slot-scope="text">
-          <a-tag :color="text ? 'green' : 'red'">{{ text ? '有货' : '无货' }}</a-tag>
+          <a-tag :color="inventoryFlagColor(text)">{{ inventoryFlagText(text) }}</a-tag>
+        </span>
+        <span slot="isLocked" slot-scope="text">
+          <a-tag :color="lockedFlagColor(text)">{{ lockedFlagText(text) }}</a-tag>
+        </span>
+        <span slot="stackerLc" slot-scope="text, record">
+          {{ stackerLevelColText(record) }}
+        </span>
+        <span slot="areaTag" slot-scope="text">
+          <template v-if="text === 'A'">A（左仓）</template>
+          <template v-else-if="text === 'B'">B（右仓）</template>
+          <template v-else>{{ text || '—' }}</template>
         </span>
       </s-table>
       <import-form ref="importForm" @ok="handleOk" />
       <edit-form ref="editForm" @ok="handleOk" />
+      <location-inventory-modal ref="locationInventoryModal" />
+
+      <a-drawer
+        :title="locationDetailTitle"
+        placement="right"
+        :width="locationDetailDrawerWidth"
+        :visible="locationDetailVisible"
+        :destroyOnClose="true"
+        wrapClassName="wcs-location-detail-drawer"
+        :bodyStyle="{ paddingTop: '8px' }"
+        @close="closeLocationDetail"
+      >
+        <a-descriptions bordered :column="2" size="small" style="margin-bottom: 12px;">
+          <a-descriptions-item label="库位编码">{{ currentLocationRecord.locationCode || '—' }}</a-descriptions-item>
+          <a-descriptions-item label="库位名称">{{ currentLocationRecord.locationName || '—' }}</a-descriptions-item>
+          <a-descriptions-item label="库位类型">{{ currentLocationRecord.locationType || '—' }}</a-descriptions-item>
+          <a-descriptions-item label="库区">{{ formatAreaText(currentLocationRecord.area) }}</a-descriptions-item>
+          <a-descriptions-item label="级别">{{ currentLocationRecord.level || '—' }}</a-descriptions-item>
+          <a-descriptions-item label="堆垛机(层/列)">{{ stackerLevelColText(currentLocationRecord) }}</a-descriptions-item>
+          <a-descriptions-item label="状态">{{ currentLocationRecord.status || '—' }}</a-descriptions-item>
+          <a-descriptions-item label="可用标志">{{ currentLocationRecord.enable === 1 ? '可用' : '禁用' }}</a-descriptions-item>
+          <a-descriptions-item label="锁定类型">{{ lockTypeText(currentLocationRecord.lockType) }}</a-descriptions-item>
+          <a-descriptions-item label="是否有货">{{ inventoryFlagText(currentLocationRecord.hasInventory) }}</a-descriptions-item>
+          <a-descriptions-item label="锁定">{{ lockedFlagText(currentLocationRecord.isLocked) }}</a-descriptions-item>
+          <a-descriptions-item label="最大承重(kg)">{{ currentLocationRecord.maxWeightKg !== null && currentLocationRecord.maxWeightKg !== undefined && currentLocationRecord.maxWeightKg !== '' ? currentLocationRecord.maxWeightKg : '—' }}</a-descriptions-item>
+          <a-descriptions-item label="描述" :span="2">{{ currentLocationRecord.description || '—' }}</a-descriptions-item>
+          <a-descriptions-item label="备注" :span="2">{{ currentLocationRecord.remark || '—' }}</a-descriptions-item>
+        </a-descriptions>
+
+        <a-tabs defaultActiveKey="inventory">
+          <a-tab-pane key="inventory" tab="库存明细">
+            <s-table
+              v-if="locationDetailVisible && detailLocationId"
+              ref="detailInventoryTable"
+              :columns="detailInventoryColumns"
+              :data="loadLocationInventoryData"
+              :rowKey="(record) => record.id"
+              :pagination="{
+                pageSizeOptions: ['10', '50', '100', '200'],
+                showSizeChanger: true,
+                pageSize: 10,
+                showTotal: (total) => `共 ${total} 条`
+              }"
+            />
+          </a-tab-pane>
+        </a-tabs>
+      </a-drawer>
     </a-card>
   </div>
 </template>
@@ -77,8 +154,10 @@
 <script>
   import { STable, XCard, XDown } from '@/components'
   import { wcsLocationPage, wcsLocationDelete, wcsLocationExport, wcsLocationExportSelected } from '@/api/modular/wcs/WcsLocation'
+  import { wcsInventoryPage } from '@/api/modular/wcs/WcsInventory'
   import importForm from './importForm'
   import editForm from './editForm'
+  import locationInventoryModal from './locationInventoryModal'
 
   export default {
     components: {
@@ -86,7 +165,8 @@
       XCard,
       STable,
       importForm,
-      editForm
+      editForm,
+      locationInventoryModal
     },
 
     data() {
@@ -96,7 +176,8 @@
         columns: [
           {
             title: '库位编码',
-            dataIndex: 'locationCode'
+            dataIndex: 'locationCode',
+            scopedSlots: { customRender: 'locationCodeLink' }
           },
           {
             title: '库位名称',
@@ -108,11 +189,16 @@
           },
           {
             title: '库区',
-            dataIndex: 'area'
+            dataIndex: 'area',
+            scopedSlots: { customRender: 'areaTag' }
           },
           {
             title: '级别',
             dataIndex: 'level'
+          },
+          {
+            title: '堆垛机(层/列)',
+            scopedSlots: { customRender: 'stackerLc' }
           },
           {
             title: '状态',
@@ -120,9 +206,33 @@
             scopedSlots: { customRender: 'status' }
           },
           {
+            title: '可用标志',
+            dataIndex: 'enable',
+            width: '88px',
+            scopedSlots: { customRender: 'enableTag' }
+          },
+          {
+            title: '锁定类型',
+            dataIndex: 'lockType',
+            width: '110px',
+            scopedSlots: { customRender: 'lockType' }
+          },
+          {
             title: '是否有货',
             dataIndex: 'hasInventory',
             scopedSlots: { customRender: 'hasInventory' }
+          },
+          {
+            title: '锁定',
+            dataIndex: 'isLocked',
+            width: '72px',
+            scopedSlots: { customRender: 'isLocked' }
+          },
+          {
+            title: '最大承重(kg)',
+            dataIndex: 'maxWeightKg',
+            width: '110px',
+            customRender: (text) => (text != null && text !== '' ? text : '—')
           },
           {
             title: '描述',
@@ -134,12 +244,28 @@
           },
         ],
         loadData(parameter) {
-          return wcsLocationPage(Object.assign(parameter, this.queryParam)).then((res) => {
+          const q = { ...this.queryParam }
+          if (q.locationCode) q.code = q.locationCode
+          if (q.locationName) q.name = q.locationName
+          return wcsLocationPage(Object.assign(parameter, q)).then((res) => {
             return res.data
           })
         },
         selectedRowKeys: [],
         selectedRows: [],
+        locationDetailVisible: false,
+        detailLocationId: null,
+        currentLocationRecord: {},
+        detailInventoryColumns: [
+          { title: '物料编码', dataIndex: 'materialCode', width: 120 },
+          { title: '物料名称', dataIndex: 'materialName', ellipsis: true },
+          { title: '规格', dataIndex: 'specification' },
+          { title: '单位', dataIndex: 'unit', width: 72 },
+          { title: '批次号', dataIndex: 'batchNo', width: 120 },
+          { title: '库存数量', dataIndex: 'quantity', width: 100 },
+          { title: '状态', dataIndex: 'status', width: 88 },
+          { title: '更新时间', dataIndex: 'updatedTime', width: 168 }
+        ],
         options: {
           alert: { show: true, clear: () => { this.selectedRowKeys = [] } },
           rowSelection: {
@@ -150,11 +276,23 @@
       }
     },
 
+    computed: {
+      locationDetailTitle () {
+        const code = this.currentLocationRecord.locationCode || this.currentLocationRecord.locationName || '—'
+        return `库位详情 — ${code}`
+      },
+      locationDetailDrawerWidth () {
+        if (typeof window !== 'undefined' && window.innerWidth < 768) return '100%'
+        if (typeof window !== 'undefined' && window.innerWidth < 1200) return '92%'
+        return '1200px'
+      }
+    },
+
     created() {
       if (true) {
-        this.columns.push({
+        this.columns.push(        {
           title: '操作',
-          width: '150px',
+          width: '220px',
           dataIndex: 'action',
           scopedSlots: { customRender: 'action' }
         })
@@ -162,6 +300,89 @@
     },
 
     methods: {
+      normalizeDisplayToken (val) {
+        // 去掉控制字符/零宽字符，避免表格里出现“蓝色小竖条”这类不可见文本
+        return String(val == null ? '' : val)
+          .replace(/[\u0000-\u001F\u007F-\u009F\u200B-\u200D\uFEFF]/g, '')
+          .trim()
+      },
+      locationStatusColor (status) {
+        const s = this.normalizeDisplayToken(status)
+        if (!s) return 'default'
+        if (['空闲', '可用', '正常', 'FREE', 'AVAILABLE', '0'].includes(s)) return 'green'
+        if (['占用', '有货', 'IN_USE', 'OCCUPIED', '1'].includes(s)) return 'gold'
+        if (['预留', 'RESERVED', 'PENDING'].includes(s)) return 'blue'
+        if (['锁定', 'LOCKED'].includes(s)) return 'orange'
+        if (['禁用', '不可用', '异常', '故障', 'DISABLED', 'UNAVAILABLE', 'ERROR'].includes(s)) return 'red'
+        return 'default'
+      },
+      lockTypeColor (lockType) {
+        const t = this.lockTypeText(lockType).toUpperCase()
+        if (!t) return 'default'
+        if (['人工锁定', '盘点锁定', '维护锁定', '双伸后位锁', '系统锁', '人工锁', '业务锁', 'SYSTEM', 'MANUAL', 'BUSINESS'].includes(t)) return 'orange'
+        if (['设备故障', '禁用', '异常锁', 'DISABLED', 'ERROR'].includes(t)) return 'red'
+        if (['无锁', '无', 'NONE', 'UNLOCK', 'UNLOCKED', '0', '—'].includes(t)) return 'green'
+        return 'blue'
+      },
+      lockTypeText (lockType) {
+        const raw = this.normalizeDisplayToken(lockType)
+        if (!raw) return '—'
+        const t = raw.toUpperCase()
+        if (t === '1') return '人工锁定'
+        if (t === '2') return '设备故障'
+        if (t === '3') return '盘点锁定'
+        if (t === '4') return '维护锁定'
+        if (t === '5') return '双伸后位锁'
+        if (['0', 'NONE', 'UNLOCK', 'UNLOCKED'].includes(t)) return '无锁'
+        return raw
+      },
+      inventoryFlagText (val) {
+        const s = this.normalizeDisplayToken(val).toLowerCase()
+        return ['1', 'true', 'yes', 'y', '有', '有货'].includes(s) ? '有货' : '无货'
+      },
+      inventoryFlagColor (val) {
+        const s = this.normalizeDisplayToken(val).toLowerCase()
+        return ['1', 'true', 'yes', 'y', '有', '有货'].includes(s) ? 'green' : 'default'
+      },
+      lockedFlagText (val) {
+        const s = this.normalizeDisplayToken(val).toLowerCase()
+        return ['1', 'true', 'yes', 'y', '锁定', 'locked'].includes(s) ? '锁定' : '未锁定'
+      },
+      lockedFlagColor (val) {
+        const s = this.normalizeDisplayToken(val).toLowerCase()
+        return ['1', 'true', 'yes', 'y', '锁定', 'locked'].includes(s) ? 'red' : 'green'
+      },
+      stackerLevelColText (record) {
+        const lv = record.stackerLevel
+        const col = record.stackerColumn
+        if (lv == null && col == null) return '—'
+        return `${lv != null ? lv : '—'} / ${col != null ? col : '—'}`
+      },
+      formatAreaText (area) {
+        if (area === 'A') return 'A（左仓）'
+        if (area === 'B') return 'B（右仓）'
+        return area || '—'
+      },
+      openLocationDetail (record) {
+        if (!record || !record.id) {
+          this.$message.warning('无法打开：缺少库位信息')
+          return
+        }
+        this.detailLocationId = record.id
+        this.currentLocationRecord = { ...record }
+        this.locationDetailVisible = true
+      },
+      closeLocationDetail () {
+        this.locationDetailVisible = false
+        this.detailLocationId = null
+        this.currentLocationRecord = {}
+      },
+      loadLocationInventoryData (parameter) {
+        if (!this.detailLocationId) {
+          return Promise.resolve({ totalRows: 0, pageNo: 1, rows: [] })
+        }
+        return wcsInventoryPage(Object.assign({}, parameter, { locationId: this.detailLocationId })).then((res) => res.data)
+      },
       handleAdd() {
         this.$refs.editForm.add()
       },
@@ -172,7 +393,10 @@
 
       async handleExport() {
           this.confirmLoading = true
-          const response = await wcsLocationExport(this.queryParam)
+          const q = { ...this.queryParam }
+          if (q.locationCode) q.code = q.locationCode
+          if (q.locationName) q.name = q.locationName
+          const response = await wcsLocationExport(q)
           
           this.downloadFile(response, `库位数据_${new Date().toLocaleString('zh-CN').replace(/[^\d]/g, '')}.xlsx`)
       },
@@ -246,5 +470,9 @@
 
   button {
     margin-right: 8px;
+  }
+
+  .wcs-location-detail-drawer .ant-drawer-body {
+    padding-bottom: 24px;
   }
 </style>

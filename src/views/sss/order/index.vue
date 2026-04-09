@@ -1,5 +1,6 @@
 <template>
   <div>
+    <div id="printContainer" style="display: none;"></div>
     <x-card>
       <div slot="content" class="table-page-search-wrapper">
         <a-form layout="inline">
@@ -34,6 +35,14 @@
               </a-form-item>
             </a-col>
             <a-col :md="8" :sm="24">
+              <a-form-item label="审核状态">
+                <a-select v-model="queryParam.isAudited" allow-clear placeholder="全部">
+                  <a-select-option :value="true">已审核</a-select-option>
+                  <a-select-option :value="false">未审核</a-select-option>
+                </a-select>
+              </a-form-item>
+            </a-col>
+            <a-col :md="8" :sm="24">
               <a-button type="primary" @click="handleOk()">查询</a-button>
               <a-button style="margin-left: 8px" @click="resetQuery()">重置</a-button>
             </a-col>
@@ -42,9 +51,11 @@
       </div>
     </x-card>
     <a-card :bordered="false">
-      <div style="margin-bottom: 16px">
+      <div class="order-toolbar">
         <a-button type="primary" @click="handleImport" icon="upload">导入</a-button>
-        <a-button type="primary" style="margin-left: 10px" @click="$refs.routePriority.show()" icon="plus-square">生成波次</a-button>
+        <a-button type="primary" class="toolbar-btn" @click="$refs.routePriority.show()" icon="plus-square">生成波次</a-button>
+        <a-button type="primary" class="toolbar-btn" :disabled="!hasSelected" @click="handleBatchAudit" icon="check-circle">批量审核</a-button>
+        <a-button type="primary" class="toolbar-btn" :disabled="!hasSelected" @click="handleCreateWaveAndPrint" icon="printer">按订单生成波次</a-button>
         <!-- <a-button 
           type="primary" 
           icon="download" 
@@ -63,7 +74,7 @@
         >
           选择导出
         </a-button> -->
-        <a-button style="margin-left: 10px" type="danger" :disabled="!hasSelected" v-if="hasPerm('sssorder:delete')"
+        <a-button class="toolbar-btn" type="danger" :disabled="!hasSelected" v-if="hasPerm('sssorder:delete')"
           @click="batchDelete">
           <a-icon type="delete" />批量删除
         </a-button>
@@ -91,6 +102,9 @@
           </span>
           <span slot="orderStatus" slot-scope="text">
             <a-tag :color="orderStatusColor(text)">{{ orderStatusFilter(text) }}</a-tag>
+          </span>
+          <span slot="isAudited" slot-scope="text">
+            <a-tag :color="text !== false ? 'green' : 'orange'">{{ text !== false ? '已审核' : '未审核' }}</a-tag>
           </span>
           <span slot="errorMsg" slot-scope="text,record">
             <div 
@@ -125,7 +139,9 @@
 
 <script>
   import { XCard } from '@/components'
-  import { sssOrderPage, sssOrderDelete } from '@/api/modular/sss/orderManage'
+  import { sssOrderPage, sssOrderDelete, sssOrderAudit } from '@/api/modular/sss/orderManage'
+  import { sssBatchCreateFromOrders, getPrintData } from '@/api/modular/sss/batchManage'
+  import JsBarcode from 'jsbarcode'
   import { sysDictTypeDropDown } from '@/api/modular/system/dictManage'
   import importForm from './importForm'
   import routePriority from './routePriority'
@@ -174,6 +190,12 @@
             dataIndex: 'orderStatus',
             scopedSlots: { customRender: 'orderStatus' },
             width: 110, // 标签类显示，预留标签间距
+          },
+          {
+            title: '审核状态',
+            dataIndex: 'isAudited',
+            width: 90,
+            scopedSlots: { customRender: 'isAudited' },
           },
           {
             title: '分拣单号',
@@ -508,11 +530,177 @@
         this.selectedRowKeys = selectedRowKeys
         this.selectedRows = selectedRows
       },
+
+      handleBatchAudit() {
+        if (!this.hasSelected) return
+        const unaudited = this.selectedRows.filter(r => r.isAudited === false)
+        if (!unaudited.length) {
+          this.$message.warning('所选订单均已审核')
+          return
+        }
+        const bad = unaudited.filter(r => r.batchId || r.orderStatus !== 6)
+        if (bad.length) {
+          this.$message.warning('只能审核「未生成波次」的订单')
+          return
+        }
+        this.loading = true
+        const paramIds = unaudited.map(r => ({ id: r.id }))
+        sssOrderAudit(paramIds).then((res) => {
+          if (res.success) {
+            this.$message.success('审核成功')
+            this.handleOk()
+          } else {
+            this.$message.error(res.message || '审核失败')
+          }
+        }).catch((err) => {
+          this.$message.error(err.message || '审核失败')
+        }).finally(() => {
+          this.loading = false
+        })
+      },
+
+      async handleCreateWaveAndPrint() {
+        if (!this.hasSelected) return
+        const bad = this.selectedRows.filter(r => {
+          return (
+            r.orderStatus !== 6 ||
+            r.batchId ||
+            (r.errorMsg && String(r.errorMsg).trim()) ||
+            r.isAudited === false
+          )
+        })
+        if (bad.length) {
+          this.$message.warning('只能对「未生成波次、已审核且无主表错误信息」的订单生成波次')
+          return
+        }
+        this.loading = true
+        try {
+          const res = await sssBatchCreateFromOrders({
+            orderIds: this.selectedRowKeys,
+            priority: null
+          })
+          if (res.success && res.data) {
+            const batchCode = res.data.batchCode
+            this.$message.success(`波次已生成：${batchCode}`)
+            const printRes = await getPrintData({ batchCode })
+            if (printRes.success && printRes.data && printRes.data.batch) {
+              this.generatePrintHtml(printRes.data)
+              this.generateBarcode(batchCode)
+              setTimeout(() => {
+                window.print()
+              }, 200)
+              setTimeout(() => {
+                this.selectedRowKeys = []
+                this.selectedRows = []
+                const printContainer = document.getElementById('printContainer')
+                if (printContainer && printContainer.parentNode) {
+                  printContainer.remove()
+                }
+                this.handleOk()
+              }, 400)
+            } else {
+              this.$message.warning('波次已生成，但获取打印数据失败，可在波次管理页补打')
+              this.handleOk()
+            }
+          } else {
+            this.$message.error(res.message || '生成波次失败')
+          }
+        } catch (e) {
+          this.$message.error(e.message || '生成波次失败')
+        } finally {
+          this.loading = false
+        }
+      },
+
+      generatePrintHtml(data) {
+        const printContainer = document.getElementById('printContainer') || document.createElement('div')
+        printContainer.id = 'printContainer'
+        printContainer.style.display = 'none'
+        document.body.appendChild(printContainer)
+
+        const orderList = data.orderList || []
+        printContainer.innerHTML = `
+          <div class="print-wrapper">
+            <h2 style="text-align: center;">波次总拣单</h2>
+            <div class="print-header">
+              <p style="font-size: 20px;"><strong>波次号:</strong> ${data.batch.batchCode || '-'}</p>
+              <div class="barcode-container">
+                <canvas id="batchBarcode"></canvas>
+              </div>
+              <div class="stats">
+                <p><strong>创建时间:</strong> ${data.batch.createdTime ? moment(data.batch.createdTime).format('YYYY-MM-DD HH:mm') : '-'}</p>
+                <p><strong>订单总数：</strong>${data.batch.orderCount || 0}</p>
+                <p><strong>商品总数量：</strong>${data.batch.total || 0}</p>
+              </div>
+            </div>
+
+            <div class="print-details">
+              <h3>总拣单明细：</h3>
+              ${orderList.map(order => `
+                <div class="location-group">
+                  <p class="location-title">库位名称：${order.locationName || ''}</p>
+                  <table class="product-table">
+                    <thead>
+                      <tr>
+                        <th>商品条码</th>
+                        <th>商品名称</th>
+                        <th>箱规</th>
+                        <th>待拣箱数</th>
+                        <th>待拣件数</th>
+                        <th>待检总数</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>${order.productBarcode || '-'}</td>
+                        <td>${order.productName || '-'}</td>
+                        <td>${order.boxSpec || '-'}</td>
+                        <td>${order.pendingBoxes || 0}</td>
+                        <td>${order.pendingPieces || 0}</td>
+                        <td>${order.replenishedQuantity || 0}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `
+      },
+
+      generateBarcode(code) {
+        this.$nextTick(() => {
+          const canvas = document.getElementById('batchBarcode')
+          if (canvas && code) {
+            JsBarcode(canvas, code, {
+              format: 'CODE128',
+              width: 3,
+              height: 70,
+              displayValue: true,
+              fontSize: 14,
+              fontOptions: 'bold',
+              margin: 10
+            })
+          }
+        })
+      }
     }
   }
 </script>
 
 <style lang="less">
+  .order-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .order-toolbar .toolbar-btn {
+    margin-left: 0;
+  }
+
  .table-page-search-wrapper {
     margin-bottom: 16px;
   }
@@ -542,7 +730,7 @@
   }
 
   /* 子表样式：避免嵌套溢出 */
-  .ant-table-small {
+    .ant-table-small {
     width: 100%;
     table-layout: fixed;
     min-width: 800px; /* 子表最小宽度 */
@@ -551,6 +739,97 @@
       white-space: normal !important;
       word-break: break-all;
       padding: 8px 6px;
+    }
+  }
+
+  @media print {
+    html,
+    body {
+      height: auto;
+      margin: 0;
+    }
+
+    @page {
+      margin: 0.5cm;
+      size: A4;
+    }
+
+    .x-card,
+    .ant-layout,
+    .table-page-search-wrapper,
+    .table-container,
+    .ant-card-actions,
+    .ant-card-head,
+    .ant-card {
+      display: none !important;
+    }
+
+    #printContainer {
+      display: block !important;
+      width: 100%;
+      padding: 0;
+      margin: 0;
+    }
+
+    .print-wrapper {
+      font-family: "SimSun", "Microsoft YaHei", serif;
+      font-size: 15px;
+      font-weight: 600;
+      color: #000;
+    }
+
+    .product-table {
+      width: 100%;
+      border-collapse: collapse !important;
+    }
+
+    .product-table th,
+    .product-table td {
+      border: 2px solid #000 !important;
+      padding: 8px 10px !important;
+      font-weight: 600;
+    }
+
+    .location-group {
+      page-break-inside: avoid !important;
+      margin-bottom: 20px;
+    }
+
+    .location-title {
+      font-size: 18px;
+      font-weight: bold;
+    }
+
+    .print-wrapper h2 {
+      text-align: center;
+      font-size: 18px;
+      font-weight: bold;
+      margin: 10px 0 20px;
+    }
+
+    .print-header {
+      margin-bottom: 20px;
+      padding-bottom: 15px;
+      border-bottom: 3px solid #333;
+    }
+
+    .barcode-container {
+      margin: 15px 0;
+      text-align: center;
+    }
+
+    .stats {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      margin-top: 15px;
+    }
+
+    .print-details h3 {
+      font-size: 18px;
+      font-weight: bold;
+      margin: 20px 0 15px;
+      text-align: center;
     }
   }
 </style>

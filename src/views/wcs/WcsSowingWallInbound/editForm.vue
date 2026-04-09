@@ -36,13 +36,13 @@
               :labelCol="labelCol"
               :wrapperCol="wrapperCol"
               has-feedback
+              extra="选填；同一入库单所有明细共用此库位。不选则在保存/审核时按首行物料规则自动分配一个库位并写入全部明细"
             >
               <a-select
                 style="width: 100%;"
-                placeholder="请选择库位编码" 
-                v-decorator="['locationCode', {
-                  rules: [{required: true, message: '请选择库位编码！'}]
-                }]"
+                allow-clear
+                placeholder="不选则审核时自动分配空闲库位"
+                v-decorator="['locationCode']"
                 @change="handleLocationChange"
               >
                 <a-select-option v-for="item in locationList" :key="item.locationCode" :value="item.locationCode">
@@ -248,6 +248,8 @@ export default {
       this.visible = true
       this.form.resetFields()
       this.materialListData = []
+      // 每次打开弹窗都刷新库位，避免新增库位后下拉不更新
+      this.loadLocationList()
       // 生成单号
       this.getOrderNo()
     },
@@ -255,6 +257,8 @@ export default {
       this.isAdd = false
       this.visible = true
       this.form.resetFields()
+      // 每次打开弹窗都刷新库位，避免新增库位后下拉不更新
+      this.loadLocationList()
       if (record.id) {
         // 编辑模式
         this.form.setFieldsValue({
@@ -301,6 +305,10 @@ export default {
       })
     },
     handleLocationChange(value) {
+      if (!value) {
+        this.form.setFieldsValue({ locationName: '', area: '' })
+        return
+      }
       const location = this.locationList.find(item => item.locationCode === value)
       if (location) {
         this.form.setFieldsValue({ locationName: location.locationName, area: location.area })
@@ -344,14 +352,17 @@ export default {
       this.form.validateFields((err, values) => {
         if (!err) {
           this.confirmLoading = true
+          const loc = values.locationCode
+            ? this.locationList.find(l => l.locationCode === values.locationCode)
+            : null
           const details = this.materialListData.map(item => ({
             materialId: item.materialId,
             materialCode: item.materialCode,
             materialName: item.materialName,
             specification: item.specification,
-            locationId: this.locationList.find(loc => loc.locationCode === values.locationCode)?.id || null,
-            locationCode: values.locationCode,
-            locationName: values.locationName,
+            locationId: loc ? loc.id : null,
+            locationCode: loc ? values.locationCode : null,
+            locationName: loc ? values.locationName : null,
             sowingWallSlot: item.sowingWallSlot,
             quantity: item.quantity,
             unit: item.unit,

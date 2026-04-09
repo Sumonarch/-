@@ -153,6 +153,7 @@
     <!-- 物料选择弹窗 -->
     <material-select-modal
       :visible="materialSelectVisible"
+      :location-id="selectedLocationId"
       @ok="handleMaterialSelectConfirm"
       @cancel="handleMaterialSelectCancel"
     />
@@ -161,8 +162,8 @@
 
 <script>
 import { wcsOtherOutboundAdd, wcsOtherOutboundEdit, wcsOtherOutboundGenerateOrderNo } from '@/api/modular/wcs/WcsOtherOutbound'
-import { wcsMaterialList } from '@/api/modular/wcs/WcsMaterial'
 import { wcsLocationList } from '@/api/modular/wcs/WcsLocation'
+import { wcsInventoryPage } from '@/api/modular/wcs/WcsInventory'
 import MaterialSelectModal from '../WcsMaterial/selectModal'
 
 export default {
@@ -193,6 +194,8 @@ export default {
         sm: { span: 16 }
       },
       locationList: [],
+      /** 当前表单所选库位 id，用于物料弹窗与明细表展示该库位库存 */
+      selectedLocationId: null,
       materialSelectVisible: false,
       materialListData: [],
       materialColumns: [
@@ -217,6 +220,12 @@ export default {
           dataIndex: 'unit'
         },
         {
+          title: '当前库位库存',
+          dataIndex: 'locationStockQty',
+          width: 110,
+          customRender: (text) => (text === undefined || text === null ? '—' : text)
+        },
+        {
           title: '数量',
           dataIndex: 'quantity',
           scopedSlots: { customRender: 'quantity' }
@@ -237,6 +246,7 @@ export default {
           if (this.isAdd) {
             this.form.resetFields()
             this.materialListData = []
+            this.selectedLocationId = null
             // 生成单号
             wcsOtherOutboundGenerateOrderNo().then((res) => {
               if (res.success) {
@@ -257,6 +267,7 @@ export default {
       this.visible = true
       this.form.resetFields()
       this.materialListData = []
+      this.selectedLocationId = null
       // 生成单号
       wcsOtherOutboundGenerateOrderNo().then((res) => {
         if (res.success) {
@@ -302,6 +313,7 @@ export default {
               unit: detail.unit,
               quantity: detail.quantity
             }))
+            this.applyLocationStockToMaterialRows()
           } else {
             this.materialListData = []
           }
@@ -323,10 +335,51 @@ export default {
     handleLocationChange (locationCode) {
       const location = this.locationList.find(item => item.locationCode === locationCode)
       if (location) {
+        this.selectedLocationId = location.id
         this.form.setFieldsValue({
           locationName: location.locationName,
           area: location.area
         })
+        this.applyLocationStockToMaterialRows()
+      } else {
+        this.selectedLocationId = null
+        this.applyLocationStockToMaterialRows()
+      }
+    },
+
+    async applyLocationStockToMaterialRows () {
+      if (!this.selectedLocationId || this.materialListData.length === 0) {
+        this.materialListData = this.materialListData.map((item) => ({
+          ...item,
+          locationStockQty: undefined
+        }))
+        return
+      }
+      try {
+        const res = await wcsInventoryPage({
+          locationId: this.selectedLocationId,
+          pageNo: 1,
+          pageSize: 9999
+        })
+        const rows = (res.data && res.data.rows) ? res.data.rows : []
+        const map = new Map()
+        rows.forEach((r) => {
+          const mid = r.materialId != null ? String(r.materialId) : ''
+          if (!mid) return
+          map.set(mid, (map.get(mid) || 0) + (Number(r.quantity) || 0))
+        })
+        this.materialListData = this.materialListData.map((item) => {
+          const mid = item.materialId != null ? String(item.materialId) : ''
+          return {
+            ...item,
+            locationStockQty: map.has(mid) ? map.get(mid) : 0
+          }
+        })
+      } catch (e) {
+        this.materialListData = this.materialListData.map((item) => ({
+          ...item,
+          locationStockQty: undefined
+        }))
       }
     },
 
@@ -356,6 +409,7 @@ export default {
       
       // 关闭弹窗
       this.materialSelectVisible = false
+      this.applyLocationStockToMaterialRows()
     },
 
     // 取消物料选择
@@ -448,6 +502,7 @@ export default {
     handleCancel () {
       this.form.resetFields()
       this.materialListData = []
+      this.selectedLocationId = null
       this.visible = false
     }
   }

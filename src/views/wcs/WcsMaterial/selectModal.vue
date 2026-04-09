@@ -7,7 +7,7 @@
     @cancel="handleCancel"
   >
     <a-table
-      :columns="columns"
+      :columns="tableColumns"
       :data-source="materialList"
       rowKey="materialCode"
       :row-selection="{ selectedRowKeys: selectedRowKeys, onChange: handleSelectChange }"
@@ -19,19 +19,25 @@
 
 <script>
 import { wcsMaterialList } from '@/api/modular/wcs/WcsMaterial'
+import { wcsInventoryPage } from '@/api/modular/wcs/WcsInventory'
 
 export default {
   props: {
     visible: {
       type: Boolean,
       default: false
+    },
+    /** 有值时加载该库位库存并在表中显示「当前库位库存」（如其它出库选库位后选物料） */
+    locationId: {
+      type: String,
+      default: null
     }
   },
   data () {
     return {
       materialList: [],
       selectedRowKeys: [],
-      columns: [
+      baseColumns: [
         {
           title: '物料编码',
           dataIndex: 'materialCode'
@@ -51,6 +57,22 @@ export default {
       ]
     }
   },
+  computed: {
+    tableColumns () {
+      if (!this.locationId) {
+        return this.baseColumns
+      }
+      return [
+        ...this.baseColumns,
+        {
+          title: '当前库位库存',
+          dataIndex: 'locationStockQty',
+          width: 120,
+          customRender: (text) => (text === undefined || text === null ? '—' : text)
+        }
+      ]
+    }
+  },
   watch: {
     visible: {
       handler (newVal) {
@@ -60,14 +82,46 @@ export default {
         }
       },
       immediate: true
+    },
+    locationId () {
+      if (this.visible) {
+        this.getMaterialList()
+      }
     }
   },
   methods: {
-    getMaterialList () {
-      wcsMaterialList().then((res) => {
-        if (res.success) {
-          this.materialList = res.data
+    async getMaterialList () {
+      const matRes = await wcsMaterialList()
+      if (!matRes.success || !matRes.data) {
+        this.materialList = []
+        return
+      }
+      const materials = matRes.data
+      let invByMaterial = new Map()
+      if (this.locationId) {
+        try {
+          const invRes = await wcsInventoryPage({
+            locationId: this.locationId,
+            pageNo: 1,
+            pageSize: 9999
+          })
+          const rows = (invRes.data && invRes.data.rows) ? invRes.data.rows : []
+          rows.forEach((row) => {
+            const mid = row.materialId != null ? String(row.materialId) : ''
+            if (!mid) return
+            const q = Number(row.quantity) || 0
+            invByMaterial.set(mid, (invByMaterial.get(mid) || 0) + q)
+          })
+        } catch (e) {
+          invByMaterial = new Map()
         }
+      }
+      this.materialList = materials.map((m) => {
+        const mid = m.id != null ? String(m.id) : ''
+        const locationStockQty = this.locationId
+          ? (invByMaterial.has(mid) ? invByMaterial.get(mid) : 0)
+          : undefined
+        return { ...m, locationStockQty }
       })
     },
 

@@ -145,3 +145,25 @@ export function wcsOtherOutboundUnAudit (parameter) {
     data: parameter
   })
 }
+
+/**
+ * 部分出库：送回原库位（堆垛入库放货）
+ */
+export function wcsOtherOutboundDispatchReturnToSlot (parameter) {
+  return axios({
+    url: '/wcsOtherOutbound/DispatchReturnToSlot',
+    method: 'post',
+    data: parameter
+  })
+}
+
+/**
+ * 已审核出库单：重新下发堆垛任务
+ */
+export function wcsOtherOutboundRedispatchStackerTasks (parameter) {
+  return axios({
+    url: '/wcsOtherOutbound/RedispatchStackerTasks',
+    method: 'post',
+    data: parameter
+  })
+}

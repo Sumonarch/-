@@ -248,6 +248,8 @@ export default {
       this.visible = true
       this.form.resetFields()
       this.materialListData = []
+      // 每次打开弹窗都刷新库位，避免新增库位后下拉不更新
+      this.loadLocationList()
       // 生成单号
       this.getOrderNo()
     },
@@ -255,6 +257,8 @@ export default {
       this.isAdd = false
       this.visible = true
       this.form.resetFields()
+      // 每次打开弹窗都刷新库位，避免新增库位后下拉不更新
+      this.loadLocationList()
       if (record.id) {
         // 编辑模式
         this.form.setFieldsValue({
