@@ -108,7 +108,7 @@
             :columns="stockFlowColumns"
             :data="loadStockFlowData"
             :rowKey="(record) => record.id"
-            :scroll="{ x: 2200 }"
+            :scroll="{ x: 1400 }"
             :pagination="{
               pageSizeOptions: ['10', '50', '100', '200'],
               showSizeChanger: true,
@@ -116,9 +116,6 @@
               showTotal: (total) => `共 ${total} 条`
             }"
           >
-            <span slot="flowType" slot-scope="text">
-              <a-tag :color="text === '入库' ? 'green' : 'orange'">{{ text || '—' }}</a-tag>
-            </span>
             <span slot="createdTime" slot-scope="text">
               {{ formatFlowTime(text) }}
             </span>
@@ -136,6 +133,7 @@
   import { STable, XCard } from '@/components'
   import { wcsInventoryPage, wcsInventoryExport } from '@/api/modular/wcs/WcsInventory'
   import { wcsMaterialStockFlowPage } from '@/api/modular/wcs/WcsMaterialStockFlow'
+  import { getWcsMaterialStockFlowTableColumns } from '@/views/wcs/wcsMaterialStockFlowTableColumns'
 
   export default {
     components: {
@@ -193,30 +191,7 @@
           { title: '状态', dataIndex: 'status', width: 88 },
           { title: '更新时间', dataIndex: 'updatedTime', width: 168 }
         ],
-        stockFlowColumns: [
-          { title: '时间', dataIndex: 'createdTime', width: 170, scopedSlots: { customRender: 'createdTime' } },
-          { title: '任务号', dataIndex: 'taskId', width: 140, ellipsis: true },
-          { title: '任务类型', dataIndex: 'taskType', width: 88 },
-          { title: '方向', dataIndex: 'flowType', width: 80, scopedSlots: { customRender: 'flowType' } },
-          { title: '物理动作', dataIndex: 'operType', width: 88 },
-          { title: '状态', dataIndex: 'flowStatus', width: 80 },
-          { title: '业务', dataIndex: 'bizCategory', width: 110 },
-          { title: '动作', dataIndex: 'bizOperation', width: 80 },
-          { title: '单号', dataIndex: 'orderNo', width: 180 },
-          { title: 'SKU', dataIndex: 'sku', width: 120 },
-          { title: '库位类型', dataIndex: 'locationTypeCode', width: 96 },
-          { title: '物料编码', dataIndex: 'materialCode', width: 120 },
-          { title: '物料名称', dataIndex: 'materialName', ellipsis: true },
-          { title: '库位编码', dataIndex: 'locationCode', width: 120 },
-          { title: '库位名称', dataIndex: 'locationName', ellipsis: true },
-          { title: '数量', dataIndex: 'quantity', width: 100, scopedSlots: { customRender: 'quantity' } },
-          { title: '单位', dataIndex: 'unit', width: 70 },
-          { title: '批次', dataIndex: 'batchNo', width: 120 },
-          { title: '条码', dataIndex: 'barcode', width: 120 },
-          { title: '设备', dataIndex: 'deviceId', width: 100, ellipsis: true },
-          { title: '操作人', dataIndex: 'operatorName', width: 100 },
-          { title: '备注', dataIndex: 'remark', ellipsis: true }
-        ],
+        stockFlowColumns: getWcsMaterialStockFlowTableColumns(),
         selectedRowKeys: [],
         selectedRows: [],
         options: {

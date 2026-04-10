@@ -1,4 +1,5 @@
 <template>
+  <div>
   <a-modal
     :title="isAdd ? '新增播种墙出库' : '编辑播种墙出库'"
     width="80%"
@@ -31,24 +32,27 @@
             </a-form-item>
           </a-col>
           <a-col :span="12">
+            <a-form-item v-show="false">
+              <a-input v-decorator="['locationCode', {
+                rules: [{required: true, message: '请选择库位编码！'}]
+              }]" />
+            </a-form-item>
             <a-form-item
               label="库位编码"
               :labelCol="labelCol"
               :wrapperCol="wrapperCol"
               has-feedback
             >
-              <a-select
-                style="width: 100%;"
-                placeholder="请选择库位编码" 
-                v-decorator="['locationCode', {
-                  rules: [{required: true, message: '请选择库位编码！'}]
-                }]"
-                @change="handleLocationChange"
-              >
-                <a-select-option v-for="item in locationList" :key="item.locationCode" :value="item.locationCode">
-                  {{ item.locationCode }} - {{ item.locationName }}
-                </a-select-option>
-              </a-select>
+              <a-input-group compact>
+                <a-input
+                  read-only
+                  :value="locationPickerLabel"
+                  placeholder="点击「选择库位」打开列表"
+                  style="width: calc(100% - 96px); cursor: pointer;"
+                  @click="openLocationSelectModal"
+                />
+                <a-button type="primary" icon="environment" style="width: 96px;" @click="openLocationSelectModal">选择库位</a-button>
+              </a-input-group>
             </a-form-item>
           </a-col>
         </a-row>
@@ -129,7 +133,7 @@
         </a-form-item>
 
         <a-form-item style="display: none;">
-          <a-input v-decorator="['status', { initialValue: '0' }]" />
+          <a-input v-decorator="['status', { initialValue: '待处理' }]" />
         </a-form-item>
         <a-form-item style="display: none;">
           <a-input v-decorator="['operator']" />
@@ -160,10 +164,21 @@
     <!-- 物料选择弹窗 -->
     <material-select-modal
       :visible="materialSelectVisible"
+      :location-id="materialModalLocationId"
+      :location-text="locationPickerLabel"
       @ok="handleMaterialSelectConfirm"
       @cancel="handleMaterialSelectCancel"
     />
   </a-modal>
+  <location-select-modal
+    :visible="locationSelectModalVisible"
+    :location-list="locationList"
+    :allow-clear="false"
+    :selected-code="boundLocationCode"
+    @pick="handleLocationPick"
+    @cancel="handleLocationModalCancel"
+  />
+  </div>
 </template>
 
 <script>
@@ -171,11 +186,13 @@ import { wcsSowingWallOutboundAdd, wcsSowingWallOutboundEdit, wcsSowingWallOutbo
 import { wcsMaterialList } from '@/api/modular/wcs/WcsMaterial'
 import { wcsLocationList } from '@/api/modular/wcs/WcsLocation'
 import MaterialSelectModal from '../WcsMaterial/selectModal'
+import locationSelectModal from '@/views/wcs/WcsLocation/locationSelectModal'
 
 export default {
   name: 'editForm',
   components: {
-    MaterialSelectModal
+    MaterialSelectModal,
+    locationSelectModal
   },
   data() {
     return {
@@ -236,7 +253,16 @@ export default {
           scopedSlots: { customRender: 'action' },
           width: 80
         }
-      ]
+      ],
+      locationSelectModalVisible: false,
+      locationPickerLabel: '',
+      boundLocationCode: '',
+      selectedLocationId: null
+    }
+  },
+  computed: {
+    materialModalLocationId () {
+      return this.selectedLocationId == null ? null : String(this.selectedLocationId)
     }
   },
   mounted() {
@@ -248,6 +274,8 @@ export default {
       this.visible = true
       this.form.resetFields()
       this.materialListData = []
+      this.selectedLocationId = null
+      this.refreshLocationPickerDisplay()
       // 每次打开弹窗都刷新库位，避免新增库位后下拉不更新
       this.loadLocationList()
       // 生成单号
@@ -257,45 +285,75 @@ export default {
       this.isAdd = false
       this.visible = true
       this.form.resetFields()
-      // 每次打开弹窗都刷新库位，避免新增库位后下拉不更新
-      this.loadLocationList()
-      if (record.id) {
-        // 编辑模式
-        this.form.setFieldsValue({
-          id: record.id,
-          orderCode: record.orderCode,
-          locationCode: record.locationCode,
-          locationName: record.locationName,
-          remark: record.remark
-        })
-        // 加载物料明细
-        this.materialListData = []
-        if (record.details && record.details.length > 0) {
-          record.details.forEach((detail, index) => {
-            this.materialListData.push({
-              key: index + 1,
-              materialId: detail.materialId,
-              materialCode: detail.materialCode,
-              materialName: detail.materialName,
-              specification: detail.specification,
-              sowingWallSlot: detail.sowingWallSlot,
-              unit: detail.unit,
-              quantity: detail.quantity
-            })
+      this.loadLocationList().then(() => {
+        if (record.id) {
+          this.form.setFieldsValue({
+            id: record.id,
+            orderCode: record.orderCode,
+            locationCode: record.locationCode,
+            locationName: record.locationName,
+            remark: record.remark,
+            status: record.status === '0' ? '待处理' : (record.status || '待处理')
           })
+          if (record.locationCode) {
+            this.handleLocationChange(record.locationCode)
+          } else {
+            this.refreshLocationPickerDisplay()
+          }
+          this.materialListData = []
+          if (record.details && record.details.length > 0) {
+            record.details.forEach((detail, index) => {
+              this.materialListData.push({
+                key: index + 1,
+                materialId: detail.materialId,
+                materialCode: detail.materialCode,
+                materialName: detail.materialName,
+                specification: detail.specification,
+                sowingWallSlot: detail.sowingWallSlot,
+                unit: detail.unit,
+                quantity: detail.quantity
+              })
+            })
+          }
+        } else {
+          this.getOrderNo()
+          this.materialListData = []
+          this.refreshLocationPickerDisplay()
         }
-      } else {
-        // 新增模式
-        this.getOrderNo()
-        this.materialListData = []
-      }
+      })
     },
     loadLocationList() {
-      wcsLocationList().then(res => {
+      return wcsLocationList().then(res => {
         if (res.success && res.data) {
           this.locationList = res.data
         }
+        this.refreshLocationPickerDisplay()
       })
+    },
+    refreshLocationPickerDisplay() {
+      this.$nextTick(() => {
+        const code = this.form.getFieldValue('locationCode')
+        this.boundLocationCode = code || ''
+        if (!code) {
+          this.locationPickerLabel = ''
+          return
+        }
+        const loc = this.locationList.find(i => i.locationCode === code)
+        this.locationPickerLabel = loc ? `${loc.locationCode} - ${loc.locationName}` : String(code)
+      })
+    },
+    openLocationSelectModal() {
+      this.refreshLocationPickerDisplay()
+      this.locationSelectModalVisible = true
+    },
+    handleLocationPick(record) {
+      this.form.setFieldsValue({ locationCode: record.locationCode })
+      this.handleLocationChange(record.locationCode)
+      this.refreshLocationPickerDisplay()
+      this.locationSelectModalVisible = false
+    },
+    handleLocationModalCancel() {
+      this.locationSelectModalVisible = false
     },
     getOrderNo() {
       wcsSowingWallOutboundGenerateOrderNo().then(res => {
@@ -305,10 +363,20 @@ export default {
       })
     },
     handleLocationChange(value) {
+      if (!value) {
+        this.selectedLocationId = null
+        this.form.setFieldsValue({ locationName: '', area: '' })
+        this.refreshLocationPickerDisplay()
+        return
+      }
       const location = this.locationList.find(item => item.locationCode === value)
       if (location) {
+        this.selectedLocationId = location.id
         this.form.setFieldsValue({ locationName: location.locationName, area: location.area })
+      } else {
+        this.selectedLocationId = null
       }
+      this.refreshLocationPickerDisplay()
     },
     showMaterialSelectModal() {
       this.materialSelectVisible = true
@@ -369,7 +437,7 @@ export default {
             outboundType: '播种墙出库',
             customer: '',
             outboundDate: new Date().toISOString(),
-            status: '0',
+            status: '待处理',
             totalQuantity: totalQuantity,
             description: '',
             remark: values.remark,
@@ -395,6 +463,8 @@ export default {
     handleCancel() {
       this.form.resetFields()
       this.materialListData = []
+      this.selectedLocationId = null
+      this.refreshLocationPickerDisplay()
       this.visible = false
       this.$emit('cancel')
     }

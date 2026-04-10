@@ -645,6 +645,9 @@ export default {
       try {
         const res = await stackerCraneReadState()
         this.plc = (res.success && res.data) ? res.data : null
+        if (res.success && !this.plc && res.message) {
+          this.$message.warning(res.message)
+        }
         if (res.success) {
           await this.loadTasks()
           await this.loadQueue()

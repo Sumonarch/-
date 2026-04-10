@@ -117,6 +117,13 @@
               {{ hasChildError(record) ? '展开查看' : (text || '无') }}
             </div>
           </span>
+          <span slot="batchCodeLink" slot-scope="text, record">
+            <a
+              v-if="record.batchId"
+              @click="$refs.batchDetailForm.show(record.batchId)"
+            >{{ text || (record.batch && record.batch.batchCode) || '—' }}</a>
+            <span v-else>{{ text || (record.batch && record.batch.batchCode) || '—' }}</span>
+          </span>
 
           <!-- 嵌套子表格 - 订单详情 -->
           <template slot="expandedRowRender" slot-scope="record">
@@ -133,6 +140,7 @@
       </div>
       <import-form ref="importForm" @ok="handleOk" />
       <route-priority ref="routePriority" @ok="handleOk" />
+      <detail-form ref="batchDetailForm" />
     </a-card>
   </div>
 </template>
@@ -145,13 +153,15 @@
   import { sysDictTypeDropDown } from '@/api/modular/system/dictManage'
   import importForm from './importForm'
   import routePriority from './routePriority'
+  import detailForm from '../batch/detailForm'
   import moment from 'moment'; // 导入 moment
 
   export default {
     components: {
       XCard,
       importForm,
-      routePriority
+      routePriority,
+      detailForm
     },
 
     data() {
@@ -184,6 +194,7 @@
             title: '波次号',
             dataIndex: 'batch.batchCode',
             width: 120,
+            scopedSlots: { customRender: 'batchCodeLink' }
           },
           {
             title: '播种状态',

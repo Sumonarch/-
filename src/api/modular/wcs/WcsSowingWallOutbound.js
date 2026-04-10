@@ -145,3 +145,102 @@ export function wcsSowingWallOutboundUnAudit (parameter) {
     data: parameter
   })
 }
+
+/** 开始播种（已审核 → 播种中） */
+export function wcsSowingWallOutboundStartSowing (parameter) {
+  return axios({
+    url: '/wcsSowingWallOutbound/StartSowing',
+    method: 'post',
+    data: parameter
+  })
+}
+
+/** 确认出库（播种完成 → 已出库） */
+export function wcsSowingWallOutboundCompleteOutbound (parameter) {
+  return axios({
+    url: '/wcsSowingWallOutbound/CompleteOutbound',
+    method: 'post',
+    data: parameter
+  })
+}
+
+/** 按物料查待播格口 */
+export function wcsSowingWallOutboundGetSowingHints (parameter) {
+  return axios({
+    url: '/wcsSowingWallOutbound/GetSowingHints',
+    method: 'get',
+    params: parameter
+  })
+}
+
+/** 按物料亮格口灯 */
+export function wcsSowingWallOutboundLightSowingPorts (parameter) {
+  return axios({
+    url: '/wcsSowingWallOutbound/LightSowingPorts',
+    method: 'post',
+    data: parameter
+  })
+}
+
+/** 确认投放数量 */
+export function wcsSowingWallOutboundConfirmSow (parameter) {
+  return axios({
+    url: '/wcsSowingWallOutbound/ConfirmSow',
+    method: 'post',
+    data: parameter
+  })
+}
+
+/** 生成播种出库波次（多单同一波次号） */
+export function wcsSowingWallOutboundCreateWave (parameter) {
+  return axios({
+    url: '/wcsSowingWallOutbound/CreateWave',
+    method: 'post',
+    data: parameter
+  })
+}
+
+/** 将待处理且无波次的出库单加入已有波次 */
+export function wcsSowingWallOutboundAddToWave (parameter) {
+  return axios({
+    url: '/wcsSowingWallOutbound/AddToWave',
+    method: 'post',
+    data: parameter
+  })
+}
+
+/** 待处理出库单移出波次（Body: [{ id }] 或批量） */
+export function wcsSowingWallOutboundRemoveFromWave (parameter) {
+  return axios({
+    url: '/wcsSowingWallOutbound/RemoveFromWave',
+    method: 'post',
+    data: parameter
+  })
+}
+
+/** 按波次获取汇总拣货单 */
+export function wcsSowingWallOutboundPickingListByWave (waveCode) {
+  return axios({
+    url: '/wcsSowingWallOutbound/PickingListByWave',
+    method: 'get',
+    params: { waveCode }
+  })
+}
+
+/** 播种出库波次汇总分页 */
+export function wcsSowingWallOutboundWaveSummaryPage (parameter) {
+  return axios({
+    url: '/wcsSowingWallOutbound/WaveSummaryPage',
+    method: 'get',
+    params: parameter
+  })
+}
+
+/** 删除播种出库波次（波次内单据须全部为待处理） */
+export function wcsSowingWallOutboundDeleteWave (parameter) {
+  return axios({
+    url: '/wcsSowingWallOutbound/DeleteWave',
+    method: 'post',
+    data: parameter
+  })
+}

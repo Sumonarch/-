@@ -27,11 +27,24 @@ const constantRouterComponents = {
 
   // 堆垛机任务（与动态菜单 component 字段一致，优先走预加载）
   'wcs/StackerCraneTask/index': () => import('@/views/wcs/StackerCraneTask/index.vue'),
-  'wcs/WcsMaterialStockFlow/index': () => import('@/views/wcs/WcsMaterialStockFlow/index.vue')
+  'wcs/WcsMaterialStockFlow/index': () => import('@/views/wcs/WcsMaterialStockFlow/index.vue'),
+  'wcs/WcsInboundAllocationPolicy/index': () => import('@/views/wcs/WcsInboundAllocationPolicy/index.vue'),
+  'wcs/WcsPutWallPort/index': () => import('@/views/wcs/WcsPutWallPort/index.vue'),
+  'wcs/WcsSowingWallOutboundWave/index': () => import('../views/wcs/WcsSowingWallOutboundWave/index.vue'),
+  'dashboard/BigScreen/index': () => import('@/views/dashboard/BigScreen/index.vue')
 }
 
 /** 无需在后台菜单配置的固定页面，登录生成路由时自动并入 */
 const staticExtraMenus = [
+  {
+    id: 999990,
+    pid: '00000000-0000-0000-0000-000000000000',
+    key: 'warehouseBigScreen',
+    name: 'warehouseBigScreen',
+    path: '/big-screen',
+    component: 'dashboard/BigScreen/index',
+    meta: { title: '仓储运营大屏', icon: 'laptop', show: true }
+  },
   {
     id: 999991,
     pid: '00000000-0000-0000-0000-000000000000',
@@ -60,6 +73,33 @@ const staticExtraMenus = [
     path: '/logistics-wcs/stock-flow',
     component: 'wcs/WcsMaterialStockFlow/index',
     meta: { title: '物料库存流水', icon: 'unordered-list', show: true }
+  },
+  {
+    id: 'static-wcs-inbound-allocation-policy',
+    pid: 'static-wcs-logistics',
+    key: 'wcsInboundAllocationPolicy',
+    name: 'wcsInboundAllocationPolicy',
+    path: '/logistics-wcs/inbound-allocation-policy',
+    component: 'wcs/WcsInboundAllocationPolicy/index',
+    meta: { title: '入库分配策略', icon: 'control', show: true }
+  },
+  {
+    id: 'static-wcs-put-wall-port',
+    pid: 'static-wcs-logistics',
+    key: 'wcsPutWallPort',
+    name: 'wcsPutWallPort',
+    path: '/logistics-wcs/put-wall-port',
+    component: 'wcs/WcsPutWallPort/index',
+    meta: { title: '播种墙格口', icon: 'appstore', show: true }
+  },
+  {
+    id: 'static-wcs-sowing-outbound-wave',
+    pid: 'static-wcs-logistics',
+    key: 'wcsSowingWallOutboundWave',
+    name: 'wcsSowingWallOutboundWave',
+    path: '/logistics-wcs/sowing-outbound-waves',
+    component: 'wcs/WcsSowingWallOutboundWave/index',
+    meta: { title: '播种出库波次', icon: 'cluster', show: true }
   }
 ]
 

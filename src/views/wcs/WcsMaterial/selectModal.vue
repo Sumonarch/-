@@ -27,10 +27,15 @@ export default {
       type: Boolean,
       default: false
     },
-    /** 有值时加载该库位库存并在表中显示「当前库位库存」（如其它出库选库位后选物料） */
+    /** 有值时加载该库位库存并在表中显示库存数量（如其它出库、播种墙出库选库位后选物料） */
     locationId: {
       type: String,
       default: null
+    },
+    /** 与 locationId 配套，表格「库位」列展示文案（如 编码 - 名称） */
+    locationText: {
+      type: String,
+      default: ''
     }
   },
   data () {
@@ -65,7 +70,13 @@ export default {
       return [
         ...this.baseColumns,
         {
-          title: '当前库位库存',
+          title: '库位',
+          key: 'locationDisplay',
+          width: 180,
+          customRender: () => (this.locationText && String(this.locationText).trim() ? this.locationText : '—')
+        },
+        {
+          title: '库存数量',
           dataIndex: 'locationStockQty',
           width: 120,
           customRender: (text) => (text === undefined || text === null ? '—' : text)

@@ -1,4 +1,5 @@
 <template>
+  <div>
   <a-modal
     :title="isAdd ? '新增其它出库' : '编辑其它出库'"
     width="80%" 
@@ -31,24 +32,27 @@
             </a-form-item>
           </a-col>
           <a-col :span="12">
+            <a-form-item v-show="false">
+              <a-input v-decorator="['locationCode', {
+                rules: [{required: true, message: '请选择库位编码！'}]
+              }]" />
+            </a-form-item>
             <a-form-item
               label="库位编码"
               :labelCol="labelCol"
               :wrapperCol="wrapperCol"
               has-feedback
             >
-              <a-select
-                style="width: 100%;"
-                placeholder="请选择库位编码" 
-                v-decorator="['locationCode', {
-                  rules: [{required: true, message: '请选择库位编码！'}]
-                }]"
-                @change="handleLocationChange"
-              >
-                <a-select-option v-for="item in locationList" :key="item.locationCode" :value="item.locationCode">
-                  {{ item.locationCode }} - {{ item.locationName }}
-                </a-select-option>
-              </a-select>
+              <a-input-group compact>
+                <a-input
+                  read-only
+                  :value="locationPickerLabel"
+                  placeholder="点击「选择库位」打开列表"
+                  style="width: calc(100% - 96px); cursor: pointer;"
+                  @click="openLocationSelectModal"
+                />
+                <a-button type="primary" icon="environment" style="width: 96px;" @click="openLocationSelectModal">选择库位</a-button>
+              </a-input-group>
             </a-form-item>
           </a-col>
         </a-row>
@@ -153,11 +157,21 @@
     <!-- 物料选择弹窗 -->
     <material-select-modal
       :visible="materialSelectVisible"
-      :location-id="selectedLocationId"
+      :location-id="selectedLocationId == null ? null : String(selectedLocationId)"
+      :location-text="locationPickerLabel"
       @ok="handleMaterialSelectConfirm"
       @cancel="handleMaterialSelectCancel"
     />
   </a-modal>
+  <location-select-modal
+    :visible="locationSelectModalVisible"
+    :location-list="locationList"
+    :allow-clear="false"
+    :selected-code="boundLocationCode"
+    @pick="handleLocationPick"
+    @cancel="handleLocationModalCancel"
+  />
+  </div>
 </template>
 
 <script>
@@ -165,11 +179,13 @@ import { wcsOtherOutboundAdd, wcsOtherOutboundEdit, wcsOtherOutboundGenerateOrde
 import { wcsLocationList } from '@/api/modular/wcs/WcsLocation'
 import { wcsInventoryPage } from '@/api/modular/wcs/WcsInventory'
 import MaterialSelectModal from '../WcsMaterial/selectModal'
+import locationSelectModal from '@/views/wcs/WcsLocation/locationSelectModal'
 
 export default {
   name: 'editForm',
   components: {
-    MaterialSelectModal
+    MaterialSelectModal,
+    locationSelectModal
   },
   props: {
     visible: {
@@ -235,7 +251,10 @@ export default {
           dataIndex: 'action',
           scopedSlots: { customRender: 'action' }
         }
-      ]
+      ],
+      locationSelectModalVisible: false,
+      locationPickerLabel: '',
+      boundLocationCode: ''
     }
   },
   watch: {
@@ -247,6 +266,7 @@ export default {
             this.form.resetFields()
             this.materialListData = []
             this.selectedLocationId = null
+            this.refreshLocationPickerDisplay()
             // 生成单号
             wcsOtherOutboundGenerateOrderNo().then((res) => {
               if (res.success) {
@@ -268,6 +288,7 @@ export default {
       this.form.resetFields()
       this.materialListData = []
       this.selectedLocationId = null
+      this.refreshLocationPickerDisplay()
       // 生成单号
       wcsOtherOutboundGenerateOrderNo().then((res) => {
         if (res.success) {
@@ -300,6 +321,8 @@ export default {
           // 触发库位变化，确保库位名称和库区正确显示
           if (record.locationCode) {
             this.handleLocationChange(record.locationCode)
+          } else {
+            this.refreshLocationPickerDisplay()
           }
           
           // 初始化物料明细列表
@@ -327,9 +350,39 @@ export default {
           if (res.success) {
             this.locationList = res.data
           }
+          this.refreshLocationPickerDisplay()
           resolve()
         })
       })
+    },
+
+    refreshLocationPickerDisplay () {
+      this.$nextTick(() => {
+        const code = this.form.getFieldValue('locationCode')
+        this.boundLocationCode = code || ''
+        if (!code) {
+          this.locationPickerLabel = ''
+          return
+        }
+        const loc = this.locationList.find(i => i.locationCode === code)
+        this.locationPickerLabel = loc ? `${loc.locationCode} - ${loc.locationName}` : String(code)
+      })
+    },
+
+    openLocationSelectModal () {
+      this.refreshLocationPickerDisplay()
+      this.locationSelectModalVisible = true
+    },
+
+    handleLocationPick (record) {
+      this.form.setFieldsValue({ locationCode: record.locationCode })
+      this.handleLocationChange(record.locationCode)
+      this.refreshLocationPickerDisplay()
+      this.locationSelectModalVisible = false
+    },
+
+    handleLocationModalCancel () {
+      this.locationSelectModalVisible = false
     },
 
     handleLocationChange (locationCode) {
@@ -343,8 +396,13 @@ export default {
         this.applyLocationStockToMaterialRows()
       } else {
         this.selectedLocationId = null
+        this.form.setFieldsValue({
+          locationName: '',
+          area: ''
+        })
         this.applyLocationStockToMaterialRows()
       }
+      this.refreshLocationPickerDisplay()
     },
 
     async applyLocationStockToMaterialRows () {
@@ -485,6 +543,7 @@ export default {
               this.$emit('ok')
               this.form.resetFields()
               this.materialListData = []
+              this.refreshLocationPickerDisplay()
             } else {
               this.$message.error((this.isAdd ? '新增失败：' : '编辑失败：') + res.message)
             }
@@ -503,6 +562,7 @@ export default {
       this.form.resetFields()
       this.materialListData = []
       this.selectedLocationId = null
+      this.refreshLocationPickerDisplay()
       this.visible = false
     }
   }

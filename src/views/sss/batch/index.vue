@@ -67,6 +67,9 @@
           </a-popconfirm>
         </span>
 
+        <span slot="batchCodeLink" slot-scope="text, record">
+          <a @click="$refs.detailForm.show(record.id)">{{ text || '—' }}</a>
+        </span>
         <span slot="batchStatus" slot-scope="text">
           <a-tag :color="batchStatusColor(text)">{{ batchStatusFilter(text) }}</a-tag>
         </span>
@@ -111,6 +114,7 @@
           {
             title: '波次号',
             dataIndex: 'batchCode',
+            scopedSlots: { customRender: 'batchCodeLink' }
           },
           {
             title: '优先级',

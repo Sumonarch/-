@@ -32,9 +32,10 @@
         </a-form>
       </div>
     </x-card>
-    <a-card :bordered="false">
+    <a-card :bordered="false" class="wcs-location-list-card">
       <s-table ref="table" :columns="columns" :data="loadData" :alert="options.alert" :rowKey="(record) => record.id"
         :rowSelection="options.rowSelection"
+        :scroll="{ x: 2000 }"
         :pagination="{
           pageSizeOptions: ['10', '50', '100', '200', '500'], 
           showSizeChanger: true, 
@@ -120,6 +121,7 @@
           <a-descriptions-item label="级别">{{ currentLocationRecord.level || '—' }}</a-descriptions-item>
           <a-descriptions-item label="堆垛机(层/列)">{{ stackerLevelColText(currentLocationRecord) }}</a-descriptions-item>
           <a-descriptions-item label="状态">{{ currentLocationRecord.status || '—' }}</a-descriptions-item>
+          <a-descriptions-item label="状态操作人">{{ currentLocationRecord.statusOperateUserName || '—' }}</a-descriptions-item>
           <a-descriptions-item label="可用标志">{{ currentLocationRecord.enable === 1 ? '可用' : '禁用' }}</a-descriptions-item>
           <a-descriptions-item label="锁定类型">{{ lockTypeText(currentLocationRecord.lockType) }}</a-descriptions-item>
           <a-descriptions-item label="是否有货">{{ inventoryFlagText(currentLocationRecord.hasInventory) }}</a-descriptions-item>
@@ -177,80 +179,104 @@
           {
             title: '库位编码',
             dataIndex: 'locationCode',
+            width: 132,
+            sorter: true,
+            defaultSortOrder: 'ascend',
             scopedSlots: { customRender: 'locationCodeLink' }
           },
           {
             title: '库位名称',
-            dataIndex: 'locationName'
+            dataIndex: 'locationName',
+            width: 168,
+            sorter: true
           },
           {
             title: '库位类型',
-            dataIndex: 'locationType'
+            dataIndex: 'locationType',
+            width: 96,
+            sorter: true
           },
           {
             title: '库区',
             dataIndex: 'area',
+            width: 112,
+            sorter: true,
             scopedSlots: { customRender: 'areaTag' }
           },
           {
             title: '级别',
-            dataIndex: 'level'
+            dataIndex: 'level',
+            width: 72,
+            sorter: true
           },
           {
             title: '堆垛机(层/列)',
+            dataIndex: 'stackerLevel',
+            width: 118,
+            sorter: true,
             scopedSlots: { customRender: 'stackerLc' }
           },
           {
             title: '状态',
             dataIndex: 'status',
+            width: 100,
+            sorter: true,
             scopedSlots: { customRender: 'status' }
+          },
+          {
+            title: '状态操作人',
+            dataIndex: 'statusOperateUserName',
+            width: 120
           },
           {
             title: '可用标志',
             dataIndex: 'enable',
-            width: '88px',
+            width: 96,
+            sorter: true,
             scopedSlots: { customRender: 'enableTag' }
           },
           {
             title: '锁定类型',
             dataIndex: 'lockType',
-            width: '110px',
+            width: 120,
+            sorter: true,
             scopedSlots: { customRender: 'lockType' }
           },
           {
             title: '是否有货',
             dataIndex: 'hasInventory',
+            width: 100,
             scopedSlots: { customRender: 'hasInventory' }
           },
           {
             title: '锁定',
             dataIndex: 'isLocked',
-            width: '72px',
+            width: 88,
+            sorter: true,
             scopedSlots: { customRender: 'isLocked' }
           },
           {
             title: '最大承重(kg)',
             dataIndex: 'maxWeightKg',
-            width: '110px',
+            width: 118,
+            sorter: true,
             customRender: (text) => (text != null && text !== '' ? text : '—')
           },
           {
             title: '描述',
-            dataIndex: 'description'
+            dataIndex: 'description',
+            width: 160,
+            ellipsis: true,
+            sorter: true
           },
           {
             title: '备注',
-            dataIndex: 'remark'
+            dataIndex: 'remark',
+            width: 160,
+            ellipsis: true,
+            sorter: true
           },
         ],
-        loadData(parameter) {
-          const q = { ...this.queryParam }
-          if (q.locationCode) q.code = q.locationCode
-          if (q.locationName) q.name = q.locationName
-          return wcsLocationPage(Object.assign(parameter, q)).then((res) => {
-            return res.data
-          })
-        },
         selectedRowKeys: [],
         selectedRows: [],
         locationDetailVisible: false,
@@ -290,9 +316,10 @@
 
     created() {
       if (true) {
-        this.columns.push(        {
+        this.columns.push({
           title: '操作',
-          width: '220px',
+          width: 220,
+          fixed: 'right',
           dataIndex: 'action',
           scopedSlots: { customRender: 'action' }
         })
@@ -376,6 +403,18 @@
         this.locationDetailVisible = false
         this.detailLocationId = null
         this.currentLocationRecord = {}
+      },
+      loadData (parameter) {
+        const q = { ...this.queryParam }
+        if (q.locationCode) q.code = q.locationCode
+        if (q.locationName) q.name = q.locationName
+        const merged = Object.assign({}, parameter, q)
+        // 首次加载时 s-table 往往在 a-table 初始化排序状态之前就请求，需显式默认排序与后端一致
+        if (!merged.sortField || merged.sortOrder == null || merged.sortOrder === '') {
+          merged.sortField = 'locationCode'
+          merged.sortOrder = 'ascend'
+        }
+        return wcsLocationPage(merged).then((res) => res.data)
       },
       loadLocationInventoryData (parameter) {
         if (!this.detailLocationId) {
@@ -470,6 +509,17 @@
 
   button {
     margin-right: 8px;
+  }
+
+  .wcs-location-list-card {
+    .ant-table-wrapper .ant-table-body,
+    .ant-table-wrapper .ant-table-content {
+      overflow-x: auto;
+    }
+    .ant-table-thead > tr > th,
+    .ant-table-tbody > tr > td {
+      white-space: nowrap;
+    }
   }
 
   .wcs-location-detail-drawer .ant-drawer-body {

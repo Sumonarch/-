@@ -78,6 +78,20 @@
         <a-row :gutter="16">
           <a-col :span="24">
             <a-form-item
+              label="常用物料"
+              :labelCol="{ xs: { span: 24 }, sm: { span: 3 } }"
+              :wrapperCol="{ xs: { span: 24 }, sm: { span: 20 } }"
+            >
+              <a-checkbox v-decorator="['isCommonMaterial', { valuePropName: 'checked', initialValue: false }]">
+                勾选后入库自动分配可命中「常用物料就近」等策略（需在策略表中启用）
+              </a-checkbox>
+            </a-form-item>
+          </a-col>
+        </a-row>
+
+        <a-row :gutter="16">
+          <a-col :span="24">
+            <a-form-item
               label="备注"
               :labelCol="{ xs: { span: 24 }, sm: { span: 3 } }"
               :wrapperCol="{ xs: { span: 24 }, sm: { span: 20 } }"
@@ -133,6 +147,7 @@ export default {
           materialCode: record.materialCode,
           specification: record.specification,
           unit: record.unit,
+          isCommonMaterial: !!record.isCommonMaterial,
           remark: record.remark
         })
       }, 100)

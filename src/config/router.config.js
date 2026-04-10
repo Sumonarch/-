@@ -53,6 +53,14 @@ export const constantRouterMap = [
   {
     path: '/404',
     component: () => import(/* webpackChunkName: "fail" */ '@/views/system/exception/404')
+  },
+
+  {
+    path: '/big-screen',
+    name: 'bigScreen',
+    hidden: true,
+    component: () => import(/* webpackChunkName: "big-screen" */ '@/views/dashboard/BigScreen/index.vue'),
+    meta: { title: '仓储运营大屏' }
   }
 
 ]

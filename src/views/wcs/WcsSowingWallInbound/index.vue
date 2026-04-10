@@ -118,6 +118,8 @@
             <a-descriptions-item label="供应商">{{ currentRecord.supplier || '无' }}</a-descriptions-item>
             <a-descriptions-item label="入库日期">{{ currentRecord.inboundDate || '无' }}</a-descriptions-item>
             <a-descriptions-item label="状态">{{ currentRecord.status === '1' ? '已审核' : '未审核' }}</a-descriptions-item>
+            <a-descriptions-item label="创建人">{{ currentRecord.createdUserName || '无' }}</a-descriptions-item>
+            <a-descriptions-item label="出入库操作人">{{ currentRecord.operateUserName || '无' }}</a-descriptions-item>
             <a-descriptions-item label="总数量">{{ currentRecord.totalQuantity || 0 }}</a-descriptions-item>
             <a-descriptions-item label="备注" :span="2">{{ currentRecord.remark || '无' }}</a-descriptions-item>
           </a-descriptions>
@@ -162,6 +164,14 @@
           {
             title: '新增时间',
             dataIndex: 'createdTime'
+          },
+          {
+            title: '创建人',
+            dataIndex: 'createdUserName'
+          },
+          {
+            title: '出入库操作人',
+            dataIndex: 'operateUserName'
           },
           {
             title: '单据状态',

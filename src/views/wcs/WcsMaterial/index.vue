@@ -64,6 +64,9 @@
             <a>删除</a>
           </a-popconfirm>
         </span>
+        <span slot="isCommonMaterial" slot-scope="text">
+          {{ text ? '是' : '否' }}
+        </span>
       </s-table>
       <import-form ref="importForm" @ok="handleOk" />
       <edit-form ref="editForm" @ok="handleOk" />
@@ -84,6 +87,7 @@
           <a-descriptions-item label="物料名称">{{ materialDetailRecord.materialName || '—' }}</a-descriptions-item>
           <a-descriptions-item label="规格">{{ materialDetailRecord.specification || '—' }}</a-descriptions-item>
           <a-descriptions-item label="单位">{{ materialDetailRecord.unit || '—' }}</a-descriptions-item>
+          <a-descriptions-item label="常用物料">{{ materialDetailRecord.isCommonMaterial ? '是' : '否' }}</a-descriptions-item>
           <a-descriptions-item label="描述" :span="2">{{ materialDetailRecord.description || '—' }}</a-descriptions-item>
           <a-descriptions-item label="备注" :span="2">{{ materialDetailRecord.remark || '—' }}</a-descriptions-item>
         </a-descriptions>
@@ -112,7 +116,7 @@
               :columns="detailFlowColumns"
               :data="loadDetailFlowData"
               :rowKey="(record) => record.id"
-              :scroll="{ x: 2200 }"
+              :scroll="{ x: 1400 }"
               :pagination="{
                 pageSizeOptions: ['10', '50', '100', '200'],
                 showSizeChanger: true,
@@ -120,18 +124,6 @@
                 showTotal: (total) => `共 ${total} 条`
               }"
             >
-              <span slot="flowType" slot-scope="text">
-                <a-tag :color="text === '入库' ? 'green' : 'orange'">{{ text || '—' }}</a-tag>
-              </span>
-              <span slot="flowStatus" slot-scope="text">
-                <a-tag :color="flowStatusColor(text)">{{ text || '—' }}</a-tag>
-              </span>
-              <span slot="bizOperation" slot-scope="text">
-                <a-tag :color="bizOperationColor(text)">{{ text || '—' }}</a-tag>
-              </span>
-              <span slot="location" slot-scope="text, record">
-                {{ formatLocation(record) }}
-              </span>
               <span slot="createdTime" slot-scope="text">
                 {{ formatFlowTime(text) }}
               </span>
@@ -151,6 +143,7 @@
   import { wcsMaterialPage, wcsMaterialDelete, wcsMaterialExport, wcsMaterialExportSelected } from '@/api/modular/wcs/WcsMaterial'
   import { wcsInventoryPage } from '@/api/modular/wcs/WcsInventory'
   import { wcsMaterialStockFlowPage } from '@/api/modular/wcs/WcsMaterialStockFlow'
+  import { getWcsMaterialStockFlowTableColumns } from '@/views/wcs/wcsMaterialStockFlowTableColumns'
   import importForm from './importForm'
   import editForm from './editForm'
   import stockFlowModal from './stockFlowModal'
@@ -188,6 +181,12 @@
             dataIndex: 'unit'
           },
           {
+            title: '常用',
+            dataIndex: 'isCommonMaterial',
+            width: 72,
+            scopedSlots: { customRender: 'isCommonMaterial' }
+          },
+          {
             title: '备注',
             dataIndex: 'remark'
           },
@@ -216,27 +215,7 @@
           { title: '状态', dataIndex: 'status', width: 88 },
           { title: '更新时间', dataIndex: 'updatedTime', width: 168 }
         ],
-        detailFlowColumns: [
-          { title: '时间', dataIndex: 'createdTime', width: 170, scopedSlots: { customRender: 'createdTime' } },
-          { title: '任务号', dataIndex: 'taskId', width: 140, ellipsis: true },
-          { title: '任务类型', dataIndex: 'taskType', width: 88 },
-          { title: '方向', dataIndex: 'flowType', width: 80, scopedSlots: { customRender: 'flowType' } },
-          { title: '物理动作', dataIndex: 'operType', width: 88 },
-          { title: '状态', dataIndex: 'flowStatus', width: 90, scopedSlots: { customRender: 'flowStatus' } },
-          { title: '业务', dataIndex: 'bizCategory', width: 110 },
-          { title: '动作', dataIndex: 'bizOperation', width: 90, scopedSlots: { customRender: 'bizOperation' } },
-          { title: '单号', dataIndex: 'orderNo', width: 180 },
-          { title: 'SKU', dataIndex: 'sku', width: 120 },
-          { title: '库位类型', dataIndex: 'locationTypeCode', width: 96 },
-          { title: '库位', key: 'location', width: 180, scopedSlots: { customRender: 'location' } },
-          { title: '数量', dataIndex: 'quantity', width: 100, scopedSlots: { customRender: 'quantity' } },
-          { title: '单位', dataIndex: 'unit', width: 70 },
-          { title: '批次', dataIndex: 'batchNo', width: 120 },
-          { title: '条码', dataIndex: 'barcode', width: 120 },
-          { title: '设备', dataIndex: 'deviceId', width: 100, ellipsis: true },
-          { title: '操作人', dataIndex: 'operatorName', width: 100 },
-          { title: '备注', dataIndex: 'remark', ellipsis: true }
-        ],
+        detailFlowColumns: getWcsMaterialStockFlowTableColumns(),
         options: {
           alert: { show: true, clear: () => { this.selectedRowKeys = [] } },
           rowSelection: {
@@ -292,6 +271,7 @@
           materialName: record.materialName,
           specification: record.specification,
           unit: record.unit,
+          isCommonMaterial: record.isCommonMaterial,
           description: record.description,
           remark: record.remark
         }
@@ -337,30 +317,8 @@
         if (qty === null || qty === undefined || qty === '') return '—'
         const str = String(qty).trim()
         if (str === '') return '—'
-        const prefix = record && record.flowType === '出库' ? '-' : '+'
+        const prefix = record && record.flowType === '出库' ? '-' : ''
         return prefix + str
-      },
-      flowStatusColor (status) {
-        if (!status) return 'default'
-        const s = String(status).trim().toUpperCase()
-        if (s === 'SUCCESS') return 'green'
-        if (s === 'DOING') return 'blue'
-        if (s === 'FAIL') return 'red'
-        return 'default'
-      },
-      bizOperationColor (op) {
-        if (!op) return 'default'
-        const s = String(op).trim()
-        if (s === '审核') return 'blue'
-        if (s === '反审核') return 'orange'
-        return 'default'
-      },
-      formatLocation (record) {
-        if (!record) return '—'
-        const code = record.locationCode || ''
-        const name = record.locationName || ''
-        if (code && name) return `${code} / ${name}`
-        return code || name || '—'
       },
 
       async handleExport() {

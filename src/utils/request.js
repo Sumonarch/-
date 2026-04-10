@@ -14,22 +14,24 @@ const service = axios.create({
 
 const err = (error) => {
   if (error.response) {
-    const data = error.response.data
+    const raw = error.response.data
+    const data = raw && typeof raw === 'object' ? raw : null
+    const safeMessage = data && data.message != null ? String(data.message) : ''
     const token = Vue.ls.get(ACCESS_TOKEN)
 
     if (error.response.status === 403) {
       console.log('服务器403啦，要重新登录！')
       notification.error({
         message: 'Forbidden',
-        description: data.message
+        description: safeMessage || 'Forbidden'
       })
     }
     if (error.response.status === 500) {
-      if (data.message.length > 0) {
-        message.error(data.message)
+      if (safeMessage.length > 0) {
+        message.error(safeMessage)
       }
     }
-    if (error.response.status === 401 && !(data.result && data.result.isLogin)) {
+    if (error.response.status === 401 && !(data && data.result && data.result.isLogin)) {
       if (token) {
         store.dispatch('Logout').then(() => {
           setTimeout(() => {
