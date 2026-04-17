@@ -156,3 +156,14 @@ export function wcsOtherInboundRedispatchStackerTasks (parameter) {
     data: parameter
   })
 }
+
+/**
+ * 已审核：执行入库（写入消息队列「其它入库·执行入库堆垛」，由后台或手动调度时再向堆垛机下发；成功后单据变为已入库）
+ */
+export function wcsOtherInboundExecuteWarehouseInbound (parameter) {
+  return axios({
+    url: '/wcsOtherInbound/ExecuteWarehouseInbound',
+    method: 'post',
+    data: parameter
+  })
+}

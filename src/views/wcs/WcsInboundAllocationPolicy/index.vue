@@ -29,9 +29,9 @@
         :data="loadData"
         :rowKey="(record) => record.id"
         :pagination="{
-          pageSizeOptions: ['10', '50', '100'],
+          pageSizeOptions: ['10', '20', '50', '100'],
           showSizeChanger: true,
-          pageSize: 10,
+          pageSize: 20,
           showTotal: (total) => `共 ${total} 条`
         }"
       >

@@ -95,10 +95,10 @@ export default {
       // 分页配置
       pagination: {
         current: 1,
-        pageSize: 10,
+        pageSize: 20,
         total: 0,
         showSizeChanger: true,
-        pageSizeOptions: ['10', '50', '100', '200', '500'],
+        pageSizeOptions: ['10', '20', '50', '100', '200', '500'],
         showTotal: total => `共 ${total} 条`
       },
 
@@ -270,7 +270,7 @@ export default {
       }
     },
 
-    loadData (pager = { current: 1, pageSize: 10 }) {
+    loadData (pager = { current: 1, pageSize: 20 }) {
       this.loading = true
       // 组装参数：符合后端BatchDetailInputModel格式
       const parameter = {

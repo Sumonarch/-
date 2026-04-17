@@ -27,6 +27,8 @@ const constantRouterComponents = {
 
   // 堆垛机任务（与动态菜单 component 字段一致，优先走预加载）
   'wcs/StackerCraneTask/index': () => import('@/views/wcs/StackerCraneTask/index.vue'),
+  'wcs/StackerCraneSettings/index': () => import('@/views/wcs/StackerCraneSettings/index.vue'),
+  'wcs/WcsMessageQueue/index': () => import('@/views/wcs/WcsMessageQueue/index.vue'),
   'wcs/WcsMaterialStockFlow/index': () => import('@/views/wcs/WcsMaterialStockFlow/index.vue'),
   'wcs/WcsInboundAllocationPolicy/index': () => import('@/views/wcs/WcsInboundAllocationPolicy/index.vue'),
   'wcs/WcsPutWallPort/index': () => import('@/views/wcs/WcsPutWallPort/index.vue'),
@@ -53,6 +55,24 @@ const staticExtraMenus = [
     path: '/wcs/stackerCraneTask',
     component: 'wcs/StackerCraneTask/index',
     meta: { title: '堆垛机任务', icon: 'deployment-unit', show: true }
+  },
+  {
+    id: 999993,
+    pid: '00000000-0000-0000-0000-000000000000',
+    key: 'stackerCraneSettings',
+    name: 'stackerCraneSettings',
+    path: '/wcs/stacker-crane-settings',
+    component: 'wcs/StackerCraneSettings/index',
+    meta: { title: '堆垛机与队列策略', icon: 'setting', show: true }
+  },
+  {
+    id: 999992,
+    pid: '00000000-0000-0000-0000-000000000000',
+    key: 'wcsMessageQueue',
+    name: 'wcsMessageQueue',
+    path: '/wcs/message-queue',
+    component: 'wcs/WcsMessageQueue/index',
+    meta: { title: '消息队列', icon: 'ordered-list', show: true }
   },
   // 物料分组（父级 RouteView + 子页）；使用字符串 id，避免与后台数字菜单 id 冲突
   {

@@ -171,7 +171,7 @@ export default {
       })
     },
     loadLocationList() {
-      wcsLocationPage({ pageNo: 1, pageSize: 10 }).then(res => {
+      wcsLocationPage({ pageNo: 1, pageSize: 20 }).then(res => {
         if (res.success && res.data && res.data.rows) {
           this.locationList = res.data.rows.map(item => ({
             id: item.id,
@@ -197,16 +197,23 @@ export default {
     },
     getMaterialByCode(barcode) {
       // 调用API查询物料，使用分页查询
-      wcsMaterialPage({ 
-        Code: barcode,
+      wcsMaterialPage({
+        code: barcode,
         pageNo: 1,
-        pageSize: 10
+        pageSize: 20
       }).then(res => {
         
         if (res.success && res.data && res.data.rows && res.data.rows.length > 0) {
           // 获取返回的第一个物料
           const materialData = res.data.rows[0]
+          const mid = materialData.id != null ? materialData.id : materialData.Id
+          if (!mid) {
+            message.error('物料数据缺少主键，无法入库')
+            this.scanCode = ''
+            return
+          }
           const material = {
+            materialId: mid,
             materialCode: materialData.materialCode,
             materialName: materialData.materialName,
             specification: materialData.specification,
@@ -215,7 +222,7 @@ export default {
           }
           
           // 检查是否已存在该物料
-          const existingIndex = this.materialList.findIndex(item => item.materialCode === barcode)
+          const existingIndex = this.materialList.findIndex(item => item.materialCode === material.materialCode)
           if (existingIndex >= 0) {
             // 如果已存在，增加数量
             this.materialList[existingIndex].quantity += 1
@@ -332,6 +339,7 @@ export default {
         ? this.locationList.find(l => l.code === this.selectedLocation)
         : null
       const details = this.materialList.map(item => ({
+        materialId: item.materialId,
         materialCode: item.materialCode,
         materialName: item.materialName,
         specification: item.specification,

@@ -146,6 +146,51 @@ export function wcsSowingWallInboundUnAudit (parameter) {
   })
 }
 
+/** 开始分拣（待处理 → 分拣中） */
+export function wcsSowingWallInboundStartSorting (parameter) {
+  return axios({
+    url: '/wcsSowingWallInbound/StartSorting',
+    method: 'post',
+    data: parameter
+  })
+}
+
+/** 取消分拣（分拣中 → 待处理） */
+export function wcsSowingWallInboundCancelSorting (parameter) {
+  return axios({
+    url: '/wcsSowingWallInbound/CancelSorting',
+    method: 'post',
+    data: parameter
+  })
+}
+
+/** PDA：按物料查待投格口 */
+export function wcsSowingWallInboundGetSortingHints (parameter) {
+  return axios({
+    url: '/wcsSowingWallInbound/GetSortingHints',
+    method: 'get',
+    params: parameter
+  })
+}
+
+/** 按物料亮灯 */
+export function wcsSowingWallInboundLightSortingPorts (parameter) {
+  return axios({
+    url: '/wcsSowingWallInbound/LightSortingPorts',
+    method: 'post',
+    data: parameter
+  })
+}
+
+/** 确认投放数量 */
+export function wcsSowingWallInboundConfirmPut (parameter) {
+  return axios({
+    url: '/wcsSowingWallInbound/ConfirmPut',
+    method: 'post',
+    data: parameter
+  })
+}
+
 /**
  * 调用WebSocket
  */

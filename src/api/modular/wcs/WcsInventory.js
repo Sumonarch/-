@@ -23,6 +23,17 @@ export function wcsInventoryList (parameter) {
 }
 
 /**
+ * 按物料汇总全库剩余库存（键为物料 Id 字符串）
+ */
+export function wcsInventoryMaterialStockTotals (parameter) {
+  return axios({
+    url: '/wcsInventory/MaterialStockTotals',
+    method: 'get',
+    params: parameter
+  })
+}
+
+/**
  * 详情
  */
 export function wcsInventoryDetail (parameter) {

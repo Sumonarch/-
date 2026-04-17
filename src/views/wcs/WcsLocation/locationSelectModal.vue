@@ -16,6 +16,11 @@
       <a-radio-button value="A">A区</a-radio-button>
       <a-radio-button value="B">B区</a-radio-button>
     </a-radio-group>
+    <div v-if="showStockOnlyToggle" style="margin-bottom: 12px;">
+      <a-checkbox v-model="onlyWithStock">
+        仅显示有库存的库位
+      </a-checkbox>
+    </div>
     <a-input
       v-model="keyword"
       allow-clear
@@ -33,7 +38,7 @@
       :columns="columns"
       :data-source="filteredRows"
       row-key="locationCode"
-      :pagination="{ pageSize: 10, size: 'small', showTotal: (t) => `共 ${t} 条` }"
+      :pagination="{ pageSize: 20, size: 'small', showTotal: (t) => `共 ${t} 条` }"
       :custom-row="customRow"
       :row-class-name="rowClassName"
       size="small"
@@ -80,12 +85,18 @@ export default {
     selectedCode: {
       type: String,
       default: ''
+    },
+    /** 出库等场景：显示「仅显示有库存的库位」，打开弹窗时默认勾选 */
+    showStockOnlyToggle: {
+      type: Boolean,
+      default: false
     }
   },
   data () {
     return {
       areaFilter: 'ALL',
       keyword: '',
+      onlyWithStock: true,
       columns: [
         { title: '库位编码', dataIndex: 'locationCode', width: 120, ellipsis: true },
         { title: '库位名称', dataIndex: 'locationName', ellipsis: true },
@@ -110,17 +121,29 @@ export default {
         rows = rows.filter((item) => locationAreaKey(item) === this.areaFilter)
       }
       const q = (this.keyword || '').trim().toLowerCase()
-      if (!q) return rows
-      return rows.filter((item) => {
-        const hay = `${item.locationCode || ''} ${item.locationName || ''}`.toLowerCase()
-        return hay.indexOf(q) >= 0
-      })
+      if (q) {
+        rows = rows.filter((item) => {
+          const hay = `${item.locationCode || ''} ${item.locationName || ''}`.toLowerCase()
+          return hay.indexOf(q) >= 0
+        })
+      }
+      if (this.showStockOnlyToggle && this.onlyWithStock) {
+        const sel = (this.selectedCode || '').trim()
+        rows = rows.filter((item) => {
+          if (sel && item.locationCode === sel) return true
+          return item.hasInventory === true
+        })
+      }
+      return rows
     }
   },
   watch: {
     visible (v) {
       if (v) {
         this.keyword = ''
+        if (this.showStockOnlyToggle) {
+          this.onlyWithStock = true
+        }
         const code = this.selectedCode || ''
         if (code) {
           const row = this.locationList.find((i) => i.locationCode === code)

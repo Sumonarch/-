@@ -51,7 +51,7 @@ export default {
 
       const params = {
         pageNo: 1,
-        pageSize: 10,
+        pageSize: 20,
         searchValue: key
       }
       this.userFetching = true

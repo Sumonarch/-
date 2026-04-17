@@ -10,25 +10,10 @@
             <a-button type="primary" icon="reload" :loading="plcLoading" @click="loadPlc">刷新 PLC 状态</a-button>
           </a-col>
           <a-col>
-            <a-button icon="reload" :loading="listLoading" @click="loadTasksAndQueue">刷新任务列表</a-button>
+            <a-button type="default" icon="sync" :loading="reconnectLoading" @click="reconnectPlc">重新对接堆垛机</a-button>
           </a-col>
           <a-col>
-            <a-button icon="unordered-list" :loading="queueLoading" @click="loadQueue">刷新消息队列</a-button>
-          </a-col>
-        </a-row>
-        <a-row v-if="schedulerStateCode != null" :gutter="16" style="margin-top: 12px" type="flex" align="middle">
-          <a-col>
-            <span style="margin-right: 8px">调度器状态</span>
-            <a-tag :color="schedulerStateColor(schedulerStateCode)">{{ schedulerStateLabel(schedulerStateCode) }}</a-tag>
-            <span v-if="schedulerFaultMessage" style="margin-left: 8px; color: #cf1322">{{ schedulerFaultMessage }}</span>
-          </a-col>
-          <a-col>
-            <a-button size="small" :type="schedulerPaused ? 'default' : 'primary'" :loading="pauseLoading" @click="toggleSchedulerPause">
-              {{ schedulerPaused ? '恢复自动下发' : '暂停自动下发' }}
-            </a-button>
-          </a-col>
-          <a-col>
-            <a-button size="small" :loading="faultLoading" @click="clearSchedulerFault">清除故障锁</a-button>
+            <a-button icon="reload" :loading="listLoading" @click="loadTasks">刷新任务列表</a-button>
           </a-col>
         </a-row>
         <a-descriptions v-if="plc" bordered size="small" style="margin-top: 16px" title="当前 PLC 状态（读寄存器 0～3）">
@@ -42,96 +27,7 @@
       </div>
     </x-card>
 
-    <a-card :bordered="false" style="margin-top: 16px">
-      <template slot="title">
-        WCS 任务消息队列（持久化；UseQueue=true 时入队）
-        <span style="font-weight: normal; color: #888; font-size: 13px">按更新时间倒序，每类最多 300 条</span>
-      </template>
-      <a-tabs v-model="queueTabKey" @change="onQueueTabChange">
-        <a-tab-pane key="all" tab="全部" />
-        <a-tab-pane key="0" tab="等待" />
-        <a-tab-pane key="1" tab="下发中" />
-        <a-tab-pane key="2" tab="执行中" />
-        <a-tab-pane key="3" tab="成功" />
-        <a-tab-pane key="4" tab="失败" />
-        <a-tab-pane key="5" tab="已取消" />
-      </a-tabs>
-      <a-table
-        :columns="queueColumns"
-        :data-source="queueList"
-        :loading="queueLoading"
-        :pagination="{ pageSize: 12, showTotal: (t) => `共 ${t} 条` }"
-        :scroll="{ x: 1580 }"
-        :row-key="(r) => r.id"
-        size="middle"
-        style="margin-top: 8px"
-      >
-        <template slot="queueId" slot-scope="text, record">
-          <a-tooltip :title="record.id">
-            <span>{{ shortId(record.id) }}</span>
-          </a-tooltip>
-        </template>
-        <template slot="taskType" slot-scope="text">
-          {{ queueTaskTypeLabel(text) }}
-        </template>
-        <template slot="queueState" slot-scope="text, record">
-          <a-tooltip v-if="isQueueFailed(record) && queueFailMessage(record)" :title="queueFailMessage(record)" placement="topLeft">
-            <a-tag class="queue-state-tag queue-state-tag--fail" :color="queueStateColor(record && record.state != null ? record.state : text)">
-              {{ queueStateLabel(record && record.state != null ? record.state : text) }}
-            </a-tag>
-          </a-tooltip>
-          <a-tag
-            v-else
-            class="queue-state-tag"
-            :color="queueStateColor(record && record.state != null ? record.state : text)"
-          >
-            {{ queueStateLabel(record && record.state != null ? record.state : text) }}
-          </a-tag>
-        </template>
-        <template slot="queueCmd" slot-scope="text, record">
-          <span v-if="record.command">
-            {{ record.command.taskId }} / {{ funcLabel(record.command.functionCode) }}
-          </span>
-          <span v-else>—</span>
-        </template>
-        <template slot="queuePickDrop" slot-scope="text, record">
-          <span v-if="record.command">
-            取 {{ record.command.pickupLeftRight }}/{{ record.command.pickupLevel }}/{{ record.command.pickupColumn }}
-            · 放 {{ record.command.dropoffLeftRight }}/{{ record.command.dropoffLevel }}/{{ record.command.dropoffColumn }}
-          </span>
-          <span v-else>—</span>
-        </template>
-        <template slot="queueLoc" slot-scope="text, record">
-          <span>{{ shortId(record.primaryLocationId) || '—' }}</span>
-        </template>
-        <template slot="queueFront" slot-scope="text, record">
-          <span>{{ shortId(record.frontPartnerLocationId) || '—' }}</span>
-        </template>
-        <template slot="queueCreated" slot-scope="text">
-          {{ formatTime(text) }}
-        </template>
-        <template slot="queueLastError" slot-scope="text, record">
-          <div v-if="isQueueFailed(record)" class="queue-fail-detail">
-            <div v-if="queueFailMessage(record)" class="queue-fail-detail__text">{{ queueFailMessage(record) }}</div>
-            <span v-else class="queue-fail-detail__empty">暂无失败说明</span>
-          </div>
-          <span v-else-if="queueFailMessage(record)" class="queue-other-error">{{ queueFailMessage(record) }}</span>
-          <span v-else style="color: #bfbfbf">—</span>
-        </template>
-        <template slot="queueAction" slot-scope="text, record">
-          <a-popconfirm
-            v-if="isQueueWait(record)"
-            title="确定取消该等待中的任务？"
-            @confirm="() => cancelQueueItem(record)"
-          >
-            <a>取消</a>
-          </a-popconfirm>
-          <span v-else style="color: #999">—</span>
-        </template>
-      </a-table>
-    </a-card>
-
-    <a-card :bordered="false" title="下发任务记录（本服务内存，重启后清空）" style="margin-top: 16px">
+    <a-card :bordered="false" title="下发任务记录（数据库持久化）" style="margin-top: 16px">
       <a-table
         :columns="columns"
         :data-source="tasks"
@@ -142,6 +38,9 @@
       >
         <template slot="createdAt" slot-scope="text">
           {{ formatTime(text) }}
+        </template>
+        <template slot="lastPlcReportedTaskId" slot-scope="text">
+          {{ text != null && text !== '' ? text : '—' }}
         </template>
         <template slot="functionCode" slot-scope="text">
           {{ funcLabel(text) }}
@@ -161,6 +60,18 @@
         </template>
         <template slot="resultDetail" slot-scope="text, record">
           <span style="white-space: pre-wrap">{{ resultLine(record) }}</span>
+        </template>
+        <template slot="manualAction" slot-scope="text, record">
+          <a-popconfirm
+            v-if="canManualComplete(record)"
+            title="确认现场已结束？将把本行标为「已完成」并尝试结束关联业务队列。"
+            ok-text="确认"
+            cancel-text="取消"
+            @confirm="() => manualCompleteTask(record)"
+          >
+            <a-button type="link" size="small" style="padding: 0">手动改为已完成</a-button>
+          </a-popconfirm>
+          <span v-else style="color: rgba(0,0,0,.25)">—</span>
         </template>
       </a-table>
     </a-card>
@@ -228,6 +139,14 @@
           style="margin-bottom: 12px"
           message="出库说明"
           description="「移位取货之后、还没放货就报物料超出货叉」很常见：取货完成后叉齿已带载，PLC 会在带载行走或去放货途中持续判断物料相对叉齿是否超限（异常码 11），并在放货动作之前就停机报警，并不是放货步骤或上位机写错。请核对：① 取货位移(7) 单伸/双伸是否与料型一致；② 取货后物料是否前探、超高；③ 运行中振动导致光电误报。需现场看叉上实物与 PLC 探货逻辑。"
+        />
+        <a-alert
+          v-if="[3, 4, 5, 6].indexOf(form.functionCode) >= 0"
+          type="warning"
+          show-icon
+          style="margin-bottom: 12px"
+          message="接驳线与库位坐标（协议）"
+          description="功能 3 调仓：接驳线为 0。勾选「按功能码自动清零」时：纯接驳移动（未填库位坐标）会按配置默认线——4/5 为出库接驳线，6 为入库接驳线；若填写库位坐标则接驳线须为 0。默认接驳线在「堆垛机与队列策略」Modbus 区配置（入库/出库默认接驳线）。"
         />
         <a-row :gutter="8">
           <a-col :span="12">
@@ -314,11 +233,8 @@ import {
   stackerCraneTaskList,
   stackerCraneReadState,
   stackerCraneWriteTask,
-  stackerCraneQueueSnapshot,
-  stackerCraneSchedulerDeviceState,
-  stackerCraneCancelQueueItem,
-  stackerCraneSetSchedulerPause,
-  stackerCraneClearSchedulerFault
+  stackerCraneReconnect,
+  stackerCraneManualComplete
 } from '@/api/modular/wcs/StackerCrane'
 
 function defaultForm () {
@@ -331,7 +247,7 @@ function defaultForm () {
     dropoffLevel: 0,
     dropoffColumn: 0,
     dropoffForkStroke: 1,
-    conveyorLineId: 1,
+    conveyorLineId: 2,
     functionCode: 1,
     commandCode: 1,
     taskId: 1
@@ -345,16 +261,9 @@ export default {
     return {
       plc: null,
       plcLoading: false,
+      reconnectLoading: false,
       tasks: [],
       listLoading: false,
-      queueList: [],
-      queueTabKey: 'all',
-      queueLoading: false,
-      schedulerState: null,
-      schedulerStateCode: null,
-      schedulerFaultMessage: '',
-      pauseLoading: false,
-      faultLoading: false,
       taskModalVisible: false,
       submitLoading: false,
       applyRules: true,
@@ -362,183 +271,40 @@ export default {
       columns: [
         { title: '时间', dataIndex: 'createdAt', width: 180, scopedSlots: { customRender: 'createdAt' } },
         { title: '任务ID', dataIndex: 'taskId', width: 90 },
+        { title: 'PLC回传任务号', dataIndex: 'lastPlcReportedTaskId', width: 110, scopedSlots: { customRender: 'lastPlcReportedTaskId' } },
         { title: '功能', dataIndex: 'functionCode', scopedSlots: { customRender: 'functionCode' } },
         { title: '命令', dataIndex: 'commandCode', scopedSlots: { customRender: 'commandCode' } },
         { title: '接驳线', dataIndex: 'conveyorLineId', width: 80 },
         { title: '任务结果', dataIndex: 'plcOutcome', width: 200, scopedSlots: { customRender: 'plcOutcome' } },
         { title: '说明', dataIndex: 'resultDetail', ellipsis: true, scopedSlots: { customRender: 'resultDetail' } },
         { title: '取货(左右/层/列)', scopedSlots: { customRender: 'pick' } },
-        { title: '放货(左右/层/列)', scopedSlots: { customRender: 'drop' } }
-      ],
-      queueColumns: [
-        { title: '队列项', dataIndex: 'id', width: 120, scopedSlots: { customRender: 'queueId' } },
-        { title: '设备', dataIndex: 'deviceId', width: 90 },
-        { title: '类型', dataIndex: 'taskType', width: 88, scopedSlots: { customRender: 'taskType' } },
-        { title: '优先级', dataIndex: 'priority', width: 72 },
-        { title: '序号', dataIndex: 'sequence', width: 72 },
-        { title: '状态', dataIndex: 'state', width: 100, scopedSlots: { customRender: 'queueState' } },
-        { title: 'PLC任务/功能', scopedSlots: { customRender: 'queueCmd' }, width: 200 },
-        { title: '取/放坐标', scopedSlots: { customRender: 'queuePickDrop' }, width: 360 },
-        { title: '库位', scopedSlots: { customRender: 'queueLoc' }, width: 110 },
-        { title: '前排(双伸)', scopedSlots: { customRender: 'queueFront' }, width: 110 },
-        { title: '入队时间', dataIndex: 'createdAt', width: 168, scopedSlots: { customRender: 'queueCreated' } },
-        { title: '说明 / 失败信息', key: 'lastError', width: 280, scopedSlots: { customRender: 'queueLastError' } },
-        { title: '操作', key: 'action', width: 72, fixed: 'right', scopedSlots: { customRender: 'queueAction' } }
+        { title: '放货(左右/层/列)', scopedSlots: { customRender: 'drop' } },
+        { title: '操作', key: 'manualAction', width: 150, scopedSlots: { customRender: 'manualAction' }, fixed: 'right' }
       ]
-    }
-  },
-  computed: {
-    schedulerPaused () {
-      return this.schedulerStateCode === 3
     }
   },
   mounted () {
     this.loadPlc()
     this.loadTasks()
-    this.loadQueue()
   },
   methods: {
-    shortId (v) {
-      if (v == null || v === '') return ''
-      const s = String(v)
-      return s.length > 10 ? s.slice(0, 8) + '…' : s
+    canManualComplete (record) {
+      const v = record.plcOutcome
+      if (v === 'success' || v === 'failed') return false
+      return true
     },
-    queueTaskTypeLabel (v) {
-      const m = { 1: '入库', 2: '出库', 3: '移库', 4: '加放', 5: '盘点' }
-      return m[v] != null ? m[v] : (v != null ? String(v) : '—')
-    },
-    queueStateLabel (v) {
-      const n = this.normalizeQueueState(v)
-      const m = { 0: '等待', 1: '下发中', 2: '执行中', 3: '成功', 4: '失败', 5: '已取消' }
-      return n != null && m[n] != null ? m[n] : (v != null && v !== '' ? String(v) : '—')
-    },
-    /** API 可能返回数字或字符串，统一为 0～5 */
-    normalizeQueueState (v) {
-      if (v === undefined || v === null || v === '') return null
-      const n = Number(v)
-      return Number.isNaN(n) ? null : n
-    },
-    /** 与 Ant Design 语义一致，已取消避免用 default（浅色底对比度差）；全部用实色保证可读 */
-    queueStateColor (v) {
-      const n = this.normalizeQueueState(v)
-      const colors = {
-        0: '#1677FF', // 等待
-        1: '#FA8C16', // 下发中
-        2: '#13C2C2', // 执行中
-        3: '#52C41A', // 成功
-        4: '#F5222D', // 失败
-        5: '#8C8C8C' // 已取消（灰，与等待蓝区分）
-      }
-      return n != null && colors[n] != null ? colors[n] : '#BFBFBF'
-    },
-    isQueueWait (record) {
-      const v = record && record.state
-      const n = v === undefined || v === null ? NaN : Number(v)
-      return n === 0
-    },
-    isQueueFailed (record) {
-      return this.normalizeQueueState(record && record.state) === 4
-    },
-    /** 兼容 camelCase / PascalCase */
-    queueFailMessage (record) {
-      if (!record) return ''
-      const s = record.lastError != null && record.lastError !== '' ? record.lastError : record.LastError
-      return s != null && String(s).trim() !== '' ? String(s).trim() : ''
-    },
-    onQueueTabChange () {
-      this.loadQueue()
-    },
-    schedulerStateLabel (v) {
-      const m = { 0: '空闲', 1: '运行中', 2: '故障', 3: '暂停' }
-      return m[v] != null ? m[v] : (v != null ? String(v) : '—')
-    },
-    schedulerStateColor (v) {
-      const m = { 0: 'green', 1: 'processing', 2: 'red', 3: 'orange' }
-      return m[v] || 'default'
-    },
-    async loadQueue () {
-      this.queueLoading = true
+    async manualCompleteTask (record) {
       try {
-        const params = { maxItems: 300 }
-        if (this.queueTabKey && this.queueTabKey !== 'all') {
-          const n = parseInt(this.queueTabKey, 10)
-          if (!isNaN(n)) params.state = n
-        }
-        const [q, s] = await Promise.all([
-          stackerCraneQueueSnapshot(params),
-          stackerCraneSchedulerDeviceState({})
-        ])
-        this.queueList = (q.success && q.data && Array.isArray(q.data)) ? q.data : []
-        if (s.success && s.data !== undefined && s.data !== null) {
-          const d = s.data
-          if (typeof d === 'number' || typeof d === 'string') {
-            this.schedulerState = d
-            this.schedulerStateCode = Number(d)
-            this.schedulerFaultMessage = ''
-          } else {
-            this.schedulerState = d
-            this.schedulerStateCode = d.state != null ? Number(d.state) : null
-            const code = d.faultAbnormalCode
-            const msg = d.faultMessage
-            if (code != null && msg) this.schedulerFaultMessage = `异常码 ${code}：${msg}`
-            else if (msg) this.schedulerFaultMessage = msg
-            else this.schedulerFaultMessage = ''
-          }
-        }
-      } catch (e) {
-        this.$message.error('加载消息队列失败')
-        this.queueList = []
-      } finally {
-        this.queueLoading = false
-      }
-    },
-    async cancelQueueItem (record) {
-      if (!record || !record.id) return
-      try {
-        const res = await stackerCraneCancelQueueItem(record.id)
+        const res = await stackerCraneManualComplete({ id: record.id })
         if (res.success) {
-          this.$message.success(res.message || (res.data ? '已取消' : '无法取消'))
-          await this.loadQueue()
+          this.$message.success(res.message || '已标为已完成')
           await this.loadTasks()
         } else {
-          this.$message.error(res.message || '取消失败')
-        }
-      } catch (e) {
-        this.$message.error((e.response && e.response.data && e.response.data.message) || e.message || '请求失败')
-      }
-    },
-    async toggleSchedulerPause () {
-      const next = !this.schedulerPaused
-      this.pauseLoading = true
-      try {
-        const res = await stackerCraneSetSchedulerPause(next)
-        if (res.success) {
-          this.$message.success(res.message || (next ? '已暂停' : '已恢复'))
-          await this.loadQueue()
-        } else {
           this.$message.error(res.message || '操作失败')
         }
       } catch (e) {
-        this.$message.error((e.response && e.response.data && e.response.data.message) || e.message || '请求失败')
-      } finally {
-        this.pauseLoading = false
-      }
-    },
-    async clearSchedulerFault () {
-      this.faultLoading = true
-      try {
-        const res = await stackerCraneClearSchedulerFault()
-        if (res.success) {
-          this.$message.success(res.message || '已清除')
-          await this.loadQueue()
-          await this.loadPlc()
-        } else {
-          this.$message.error(res.message || '操作失败')
-        }
-      } catch (e) {
-        this.$message.error((e.response && e.response.data && e.response.data.message) || e.message || '请求失败')
-      } finally {
-        this.faultLoading = false
+        const msg = (e.response && e.response.data && (e.response.data.message || e.response.data.Message)) || e.message || '请求失败'
+        this.$message.error(msg)
       }
     },
     outcomeLabel (v) {
@@ -552,6 +318,9 @@ export default {
     resultLine (record) {
       const parts = []
       if (record.resultDetail) parts.push(record.resultDetail)
+      if (record.lastPlcReportedTaskId != null && record.lastPlcReportedTaskId !== '' && record.lastPlcReportedTaskId !== undefined) {
+        parts.push(`PLC寄存器1任务号 ${record.lastPlcReportedTaskId}`)
+      }
       if (record.lastPlcStatus != null && record.lastPlcStatus !== undefined) {
         parts.push(`PLC状态码 ${record.lastPlcStatus}${this.statusText(record.lastPlcStatus)}`)
       }
@@ -577,14 +346,19 @@ export default {
         this.form.pickupLevel = 0
         this.form.pickupColumn = 0
         if (!this.form.dropoffLeftRight) this.form.dropoffLeftRight = 1
-        if (!this.form.conveyorLineId) this.form.conveyorLineId = 1
-      }
-      if (v === 1) {
+        this.form.conveyorLineId = 1
+      } else if (v === 1) {
         this.form.dropoffLeftRight = 0
         this.form.dropoffLevel = 0
         this.form.dropoffColumn = 0
         if (!this.form.pickupLeftRight) this.form.pickupLeftRight = 1
-        if (!this.form.conveyorLineId) this.form.conveyorLineId = 1
+        this.form.conveyorLineId = 2
+      } else if (v === 3) {
+        this.form.conveyorLineId = 0
+      } else if (v === 4 || v === 5) {
+        this.form.conveyorLineId = 2
+      } else if (v === 6) {
+        this.form.conveyorLineId = 1
       }
     },
     openTaskModal () {
@@ -605,6 +379,18 @@ export default {
         p.pickupLeftRight = 0
         p.pickupLevel = 0
         p.pickupColumn = 0
+      }
+      // 功能 4/5/6 + applyRules：接驳线≠0 时后端会把两侧库位坐标全清 0，易造成「以为选了接驳线 1 却和库位对不上」
+      if (this.applyRules && (p.functionCode === 4 || p.functionCode === 5 || p.functionCode === 6)) {
+        if (p.conveyorLineId !== 0) {
+          const anyWh =
+            p.pickupLeftRight || p.pickupLevel || p.pickupColumn ||
+            p.dropoffLeftRight || p.dropoffLevel || p.dropoffColumn
+          if (anyWh) {
+            this.$message.error('功能码 4/5/6：已填写库位坐标时，接驳线须为 0；若须走接驳线 1/2，请清空取货/放货的左右·层·列后再下发。')
+            return
+          }
+        }
       }
       this.submitLoading = true
       try {
@@ -636,8 +422,8 @@ export default {
       return m[v] != null ? v + ' ' + m[v] : v
     },
     statusText (s) {
-      const m = { 1: '功能1完成', 2: '功能2完成', 3: '功能3完成', 4: '功能4完成', 5: '功能5完成', 6: '功能6完成',
-        7: '异常', 8: '空闲', 9: '忙碌', 10: '复位完成' }
+      const m = { 0: '空闲', 1: '功能1完成', 2: '功能2完成', 3: '功能3完成', 4: '功能4完成', 5: '功能5完成', 6: '功能6完成',
+        7: '异常', 8: '空闲(兼容旧版)', 9: '忙碌', 10: '复位完成' }
       return m[s] ? `(${m[s]})` : ''
     },
     async loadPlc () {
@@ -648,15 +434,34 @@ export default {
         if (res.success && !this.plc && res.message) {
           this.$message.warning(res.message)
         }
-        if (res.success) {
-          await this.loadTasks()
-          await this.loadQueue()
-        }
       } catch (e) {
         this.$message.error('读取 PLC 失败')
         this.plc = null
       } finally {
+        try {
+          await this.loadTasks()
+        } catch (_) {}
         this.plcLoading = false
+      }
+    },
+    async reconnectPlc () {
+      this.reconnectLoading = true
+      try {
+        const res = await stackerCraneReconnect()
+        if (res.success) {
+          if (res.data === true) {
+            this.$message.success(res.message || '已重新连接堆垛机')
+          } else {
+            this.$message.warning(res.message || '重连失败，请检查网络与配置')
+          }
+          await this.loadPlc()
+        } else {
+          this.$message.error(res.message || '重新对接失败')
+        }
+      } catch (e) {
+        this.$message.error((e.response && e.response.data && e.response.data.message) || e.message || '重新对接失败')
+      } finally {
+        this.reconnectLoading = false
       }
     },
     async loadTasks () {
@@ -671,38 +476,6 @@ export default {
         this.listLoading = false
       }
     },
-    async loadTasksAndQueue () {
-      await this.loadTasks()
-      await this.loadQueue()
-    }
   }
 }
 </script>
-
-<style scoped>
-.queue-state-tag {
-  margin: 0;
-  min-width: 4.5em;
-  text-align: center;
-  font-weight: 500;
-  border: none;
-}
-.queue-state-tag--fail {
-  cursor: help;
-}
-.queue-fail-detail__text {
-  color: #cf1322;
-  line-height: 1.45;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-.queue-fail-detail__empty {
-  color: #bfbfbf;
-  font-size: 12px;
-}
-.queue-other-error {
-  color: #595959;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-</style>

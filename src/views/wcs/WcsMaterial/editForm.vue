@@ -76,6 +76,25 @@
         </a-row>
 
         <a-row :gutter="16">
+          <a-col :span="12">
+            <a-form-item
+              label="标准箱规"
+              :labelCol="labelCol"
+              :wrapperCol="wrapperCol"
+              extra="件/箱，与主单位一致；用于立库整箱下架/拆零提示，可不填"
+            >
+              <a-input-number
+                v-decorator="['piecesPerCarton', { initialValue: undefined }]"
+                :min="0"
+                :step="1"
+                style="width: 100%"
+                placeholder="未维护则不提示整箱倍数"
+              />
+            </a-form-item>
+          </a-col>
+        </a-row>
+
+        <a-row :gutter="16">
           <a-col :span="24">
             <a-form-item
               label="常用物料"
@@ -147,6 +166,7 @@ export default {
           materialCode: record.materialCode,
           specification: record.specification,
           unit: record.unit,
+          piecesPerCarton: record.piecesPerCarton,
           isCommonMaterial: !!record.isCommonMaterial,
           remark: record.remark
         })

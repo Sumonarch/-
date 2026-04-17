@@ -16,10 +16,11 @@ export function wcsPutWallPortList (parameter) {
   })
 }
 
-export function wcsPutWallPortListEmptyAvailable () {
+export function wcsPutWallPortListEmptyAvailable (parameter) {
   return axios({
     url: '/wcsPutWallPort/listEmptyAvailable',
-    method: 'get'
+    method: 'get',
+    params: parameter || {}
   })
 }
 

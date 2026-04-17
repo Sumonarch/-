@@ -3,18 +3,18 @@
     <x-card >
       <div slot="content" class="table-page-search-wrapper">
         <a-form layout="inline">
-          <a-row :gutter="48">
-            <a-col :md="8" :sm="24">
+          <a-row :gutter="[16, 12]">
+            <a-col :xl="8" :lg="8" :md="12" :sm="24">
               <a-form-item label="库位编码">
                 <a-input v-model="queryParam.locationCode" allow-clear placeholder="请输入库位编码" />
               </a-form-item>
             </a-col>
-            <a-col :md="8" :sm="24">
+            <a-col :xl="8" :lg="8" :md="12" :sm="24">
               <a-form-item label="库位名称">
                 <a-input v-model="queryParam.locationName" allow-clear placeholder="请输入库位名称" />
               </a-form-item>
             </a-col>
-            <a-col :md="8" :sm="24">
+            <a-col :xl="8" :lg="8" :md="12" :sm="24">
               <a-form-item label="库区">
                 <a-select v-model="queryParam.area" allow-clear placeholder="全部" style="width: 100%">
                   <a-select-option value="A">A（左仓）</a-select-option>
@@ -22,11 +22,56 @@
                 </a-select>
               </a-form-item>
             </a-col>
+            <a-col :xl="8" :lg="8" :md="12" :sm="24">
+              <a-form-item label="库位类型">
+                <a-input v-model="queryParam.locationType" allow-clear placeholder="如：立库（模糊）" />
+              </a-form-item>
+            </a-col>
+            <a-col :xl="8" :lg="8" :md="12" :sm="24">
+              <a-form-item label="级别">
+                <a-input v-model="queryParam.level" allow-clear placeholder="与列表「级别」一致" />
+              </a-form-item>
+            </a-col>
+            <a-col :xl="8" :lg="8" :md="12" :sm="24">
+              <a-form-item label="堆垛层">
+                <a-input-number
+                  v-model="queryParam.stackerLevel"
+                  :min="0"
+                  :precision="0"
+                  placeholder="层"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </a-col>
+            <a-col :xl="8" :lg="8" :md="12" :sm="24">
+              <a-form-item label="堆垛列">
+                <a-input-number
+                  v-model="queryParam.stackerColumn"
+                  :min="0"
+                  :precision="0"
+                  placeholder="列"
+                  style="width: 100%"
+                />
+              </a-form-item>
+            </a-col>
+            <a-col :xl="8" :lg="8" :md="12" :sm="24">
+              <a-form-item label="状态">
+                <a-select v-model="queryParam.locationStatus" allow-clear placeholder="全部" style="width: 100%">
+                  <a-select-option value="空闲">空闲</a-select-option>
+                  <a-select-option value="占用">占用</a-select-option>
+                  <a-select-option value="锁定">锁定</a-select-option>
+                  <a-select-option value="预留">预留</a-select-option>
+                  <a-select-option value="故障">故障</a-select-option>
+                  <a-select-option value="满">满</a-select-option>
+                  <a-select-option value="半空">半空</a-select-option>
+                </a-select>
+              </a-form-item>
+            </a-col>
           </a-row>
-          <a-row :gutter="48">
-            <a-col :md="24" :sm="24">
+          <a-row :gutter="16" style="margin-top: 4px">
+            <a-col :span="24">
               <a-button type="primary" @click="$refs.table.refresh(true)">查询</a-button>
-              <a-button style="margin-left: 8px" @click="() => queryParam = {}">重置</a-button>
+              <a-button style="margin-left: 8px" @click="resetLocationQuery">重置</a-button>
             </a-col>
           </a-row>
         </a-form>
@@ -37,9 +82,9 @@
         :rowSelection="options.rowSelection"
         :scroll="{ x: 2000 }"
         :pagination="{
-          pageSizeOptions: ['10', '50', '100', '200', '500'], 
+          pageSizeOptions: ['10', '20', '50', '100', '200', '500'], 
           showSizeChanger: true, 
-          pageSize: 10, 
+          pageSize: 20, 
           showTotal: (total) => `共 ${total} 条` 
         }"
       >
@@ -140,9 +185,9 @@
               :data="loadLocationInventoryData"
               :rowKey="(record) => record.id"
               :pagination="{
-                pageSizeOptions: ['10', '50', '100', '200'],
+                pageSizeOptions: ['10', '20', '50', '100', '200'],
                 showSizeChanger: true,
-                pageSize: 10,
+                pageSize: 20,
                 showTotal: (total) => `共 ${total} 条`
               }"
             />
@@ -327,6 +372,23 @@
     },
 
     methods: {
+      /** 列表查询 / 导出与后端 WcsLocationPageInputModel 对齐 */
+      buildLocationListQuery () {
+        const p = this.queryParam || {}
+        const q = { ...p }
+        if (q.locationCode) q.code = q.locationCode
+        if (q.locationName) q.name = q.locationName
+        if (q.stackerLevel === undefined || q.stackerLevel === null || q.stackerLevel === '') {
+          delete q.stackerLevel
+        }
+        if (q.stackerColumn === undefined || q.stackerColumn === null || q.stackerColumn === '') {
+          delete q.stackerColumn
+        }
+        return q
+      },
+      resetLocationQuery () {
+        this.queryParam = {}
+      },
       normalizeDisplayToken (val) {
         // 去掉控制字符/零宽字符，避免表格里出现“蓝色小竖条”这类不可见文本
         return String(val == null ? '' : val)
@@ -405,9 +467,7 @@
         this.currentLocationRecord = {}
       },
       loadData (parameter) {
-        const q = { ...this.queryParam }
-        if (q.locationCode) q.code = q.locationCode
-        if (q.locationName) q.name = q.locationName
+        const q = this.buildLocationListQuery()
         const merged = Object.assign({}, parameter, q)
         // 首次加载时 s-table 往往在 a-table 初始化排序状态之前就请求，需显式默认排序与后端一致
         if (!merged.sortField || merged.sortOrder == null || merged.sortOrder === '') {
@@ -432,9 +492,7 @@
 
       async handleExport() {
           this.confirmLoading = true
-          const q = { ...this.queryParam }
-          if (q.locationCode) q.code = q.locationCode
-          if (q.locationName) q.name = q.locationName
+          const q = this.buildLocationListQuery()
           const response = await wcsLocationExport(q)
           
           this.downloadFile(response, `库位数据_${new Date().toLocaleString('zh-CN').replace(/[^\d]/g, '')}.xlsx`)

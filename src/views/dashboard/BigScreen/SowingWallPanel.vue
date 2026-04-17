@@ -37,7 +37,8 @@
                   :class="'sw-cell--' + cellState(p)"
                   :title="cellTitle(p)"
                 >
-                  <div class="sw-cell__l1">{{ p.line1 || p.Line1 || p.portNo || p.PortNo }}</div>
+                  <div class="sw-cell__code">{{ cellPortCode(p) }}</div>
+                  <div class="sw-cell__l1">{{ p.line1 || p.Line1 || cellStatusFallback(p) }}</div>
                   <div v-if="p.line2 || p.Line2" class="sw-cell__l2">{{ p.line2 || p.Line2 }}</div>
                 </div>
               </div>
@@ -148,10 +149,20 @@ export default {
       if (n >= 0 && n <= 3) return n
       return 0
     },
+    cellPortCode (p) {
+      const full = (p.portCode || p.PortCode || '').trim()
+      const no = (p.portNo || p.PortNo || '').trim()
+      return full || no || '—'
+    },
+    cellStatusFallback (p) {
+      const no = (p.portNo || p.PortNo || '').trim()
+      return no || '—'
+    },
     cellTitle (p) {
       const code = p.portCode || p.PortCode || ''
       const no = p.portNo || p.PortNo || ''
-      return [code, no].filter(Boolean).join(' ')
+      const l1 = p.line1 || p.Line1 || ''
+      return [code || no, l1].filter(Boolean).join(' · ')
     },
     formatQty (n) {
       if (n == null || Number.isNaN(Number(n))) return '0'
@@ -341,11 +352,27 @@ export default {
   0%, 100% { box-shadow: 0 0 6px rgba(255, 176, 32, 0.25); }
   50% { box-shadow: 0 0 14px rgba(255, 200, 80, 0.55); }
 }
+.sw-cell__code {
+  font-size: 9px;
+  font-weight: 600;
+  color: #e8f4ff;
+  line-height: 1.2;
+  word-break: break-all;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  max-height: 2.6em;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
 .sw-cell__l1 {
   font-weight: 600;
+  font-size: 10px;
   word-break: break-word;
   overflow-wrap: anywhere;
   max-width: 100%;
+  margin-top: 2px;
 }
 .sw-cell__l2 {
   opacity: 0.88;

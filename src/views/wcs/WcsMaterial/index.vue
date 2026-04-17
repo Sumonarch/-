@@ -26,9 +26,9 @@
       <s-table ref="table" :columns="columns" :data="loadData" :alert="options.alert" :rowKey="(record) => record.id"
         :rowSelection="options.rowSelection"
         :pagination="{
-          pageSizeOptions: ['10', '50', '100', '200', '500'], 
+          pageSizeOptions: ['10', '20', '50', '100', '200', '500'], 
           showSizeChanger: true, 
-          pageSize: 10, 
+          pageSize: 20, 
           showTotal: (total) => `共 ${total} 条` 
         }"
       >
@@ -87,6 +87,7 @@
           <a-descriptions-item label="物料名称">{{ materialDetailRecord.materialName || '—' }}</a-descriptions-item>
           <a-descriptions-item label="规格">{{ materialDetailRecord.specification || '—' }}</a-descriptions-item>
           <a-descriptions-item label="单位">{{ materialDetailRecord.unit || '—' }}</a-descriptions-item>
+          <a-descriptions-item label="标准箱规(件/箱)">{{ materialDetailRecord.piecesPerCarton != null && materialDetailRecord.piecesPerCarton !== '' ? materialDetailRecord.piecesPerCarton : '—' }}</a-descriptions-item>
           <a-descriptions-item label="常用物料">{{ materialDetailRecord.isCommonMaterial ? '是' : '否' }}</a-descriptions-item>
           <a-descriptions-item label="描述" :span="2">{{ materialDetailRecord.description || '—' }}</a-descriptions-item>
           <a-descriptions-item label="备注" :span="2">{{ materialDetailRecord.remark || '—' }}</a-descriptions-item>
@@ -101,9 +102,9 @@
               :data="loadDetailInventoryData"
               :rowKey="(record) => record.id"
               :pagination="{
-                pageSizeOptions: ['10', '50', '100', '200'],
+                pageSizeOptions: ['10', '20', '50', '100', '200'],
                 showSizeChanger: true,
-                pageSize: 10,
+                pageSize: 20,
                 showTotal: (total) => `共 ${total} 条`
               }"
             />
@@ -118,9 +119,9 @@
               :rowKey="(record) => record.id"
               :scroll="{ x: 1400 }"
               :pagination="{
-                pageSizeOptions: ['10', '50', '100', '200'],
+                pageSizeOptions: ['10', '20', '50', '100', '200'],
                 showSizeChanger: true,
-                pageSize: 10,
+                pageSize: 20,
                 showTotal: (total) => `共 ${total} 条`
               }"
             >
@@ -179,6 +180,12 @@
           {
             title: '单位',
             dataIndex: 'unit'
+          },
+          {
+            title: '箱规(件/箱)',
+            dataIndex: 'piecesPerCarton',
+            width: 110,
+            customRender: (t) => (t != null && t !== '' ? t : '—')
           },
           {
             title: '常用',

@@ -171,43 +171,6 @@
           </a-col>
         </a-row>
         <a-row :gutter="16">
-          <a-col :span="12">
-            <a-form-item
-              label="货叉位移"
-              :labelCol="labelCol"
-              :wrapperCol="wrapperCol"
-              has-feedback
-            >
-              <a-select
-                allow-clear
-                placeholder="1单伸 2双伸"
-                v-decorator="['stackerForkStroke']"
-              >
-                <a-select-option :value="1">1 单伸</a-select-option>
-                <a-select-option :value="2">2 双伸</a-select-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item
-              label="接驳线"
-              :labelCol="labelCol"
-              :wrapperCol="wrapperCol"
-              has-feedback
-            >
-              <a-select
-                allow-clear
-                placeholder="1左线 2右线"
-                v-decorator="['stackerConveyorLineId']"
-              >
-                <a-select-option :value="1">1 左线</a-select-option>
-                <a-select-option :value="2">2 右线</a-select-option>
-              </a-select>
-            </a-form-item>
-          </a-col>
-        </a-row>
-
-        <a-row :gutter="16">
           <a-col :span="24">
             <a-divider orientation="left">物理约束与地图坐标（可选，用于上架校验与可视化）</a-divider>
           </a-col>
@@ -428,8 +391,6 @@ export default {
           remark: record.remark,
           stackerLevel: record.stackerLevel,
           stackerColumn: record.stackerColumn,
-          stackerForkStroke: record.stackerForkStroke,
-          stackerConveyorLineId: record.stackerConveyorLineId,
           maxWeightKg: record.maxWeightKg,
           lengthMm: record.lengthMm,
           widthMm: record.widthMm,

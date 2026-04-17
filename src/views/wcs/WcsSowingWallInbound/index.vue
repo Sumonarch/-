@@ -38,9 +38,9 @@
       <s-table ref="table" :columns="columns" :data="loadData" :alert="options.alert" :rowKey="(record) => record.id"
         :rowSelection="options.rowSelection"
         :pagination="{
-          pageSizeOptions: ['10', '50', '100', '200', '500'], 
+          pageSizeOptions: ['10', '20', '50', '100', '200', '500'], 
           showSizeChanger: true, 
-          pageSize: 10, 
+          pageSize: 20, 
           showTotal: (total) => `共 ${total} 条` 
         }"
       >
@@ -75,15 +75,25 @@
               更多 <a-icon type="down" />
             </a>
             <a-menu slot="overlay">
-              <a-menu-item>
+              <a-menu-item v-if="canEditInbound(record)">
                 <a @click="$refs.editForm.edit(record)">编辑</a>
               </a-menu-item>
-              <a-menu-item v-if="record.status === '0'">
+              <a-menu-item v-if="canStartSorting(record)">
+                <a-popconfirm placement="topRight" title="开始分拣后将占用播种墙格口，确定？" @confirm="() => startSorting(record)">
+                  <a>开始分拣</a>
+                </a-popconfirm>
+              </a-menu-item>
+              <a-menu-item v-if="canCancelSorting(record)">
+                <a-popconfirm placement="topRight" title="取消分拣将释放格口并清空已确认投放量，确定？" @confirm="() => cancelSorting(record)">
+                  <a>取消分拣</a>
+                </a-popconfirm>
+              </a-menu-item>
+              <a-menu-item v-if="canAuditInbound(record)">
                 <a-popconfirm placement="topRight" title="确认审核当前单据？" @confirm="() => audit(record)">
                   <a>审核</a>
                 </a-popconfirm>
               </a-menu-item>
-              <a-menu-item v-else>
+              <a-menu-item v-if="canUnAuditInbound(record)">
                 <a-popconfirm placement="topRight" title="确认反审核当前单据？" @confirm="() => unAudit(record)">
                   <a>反审核</a>
                 </a-popconfirm>
@@ -97,7 +107,7 @@
           </a-dropdown>
         </span>
         <span slot="status" slot-scope="text">
-          <a-tag :color="text === '1' ? 'green' : 'red'">{{ text === '1' ? '已审核' : '未审核' }}</a-tag>
+          <a-tag :color="inboundStatusMeta(text).color">{{ inboundStatusMeta(text).label }}</a-tag>
         </span>
       </s-table>
       <import-form ref="importForm" @ok="handleOk" />
@@ -117,7 +127,7 @@
             <a-descriptions-item label="入库类型">{{ currentRecord.inboundType || '无' }}</a-descriptions-item>
             <a-descriptions-item label="供应商">{{ currentRecord.supplier || '无' }}</a-descriptions-item>
             <a-descriptions-item label="入库日期">{{ currentRecord.inboundDate || '无' }}</a-descriptions-item>
-            <a-descriptions-item label="状态">{{ currentRecord.status === '1' ? '已审核' : '未审核' }}</a-descriptions-item>
+            <a-descriptions-item label="状态">{{ inboundStatusMeta(currentRecord.status).label }}</a-descriptions-item>
             <a-descriptions-item label="创建人">{{ currentRecord.createdUserName || '无' }}</a-descriptions-item>
             <a-descriptions-item label="出入库操作人">{{ currentRecord.operateUserName || '无' }}</a-descriptions-item>
             <a-descriptions-item label="总数量">{{ currentRecord.totalQuantity || 0 }}</a-descriptions-item>
@@ -136,7 +146,7 @@
 
 <script>
   import { STable, XCard, XDown } from '@/components'
-  import { wcsSowingWallInboundPage, wcsSowingWallInboundDelete, wcsSowingWallInboundExport, wcsSowingWallInboundExportSelected, wcsSowingWallInboundEdit, wcsSowingWallInboundAudit, wcsSowingWallInboundUnAudit } from '@/api/modular/wcs/WcsSowingWallInbound'
+  import { wcsSowingWallInboundPage, wcsSowingWallInboundDelete, wcsSowingWallInboundExport, wcsSowingWallInboundExportSelected, wcsSowingWallInboundEdit, wcsSowingWallInboundAudit, wcsSowingWallInboundUnAudit, wcsSowingWallInboundStartSorting, wcsSowingWallInboundCancelSorting } from '@/api/modular/wcs/WcsSowingWallInbound'
   import importForm from './importForm'
   import editForm from './editForm'
   import scanCodeForm from './scanCodeForm'
@@ -273,6 +283,10 @@
             dataIndex: 'quantity'
           },
           {
+            title: '已确认投放',
+            dataIndex: 'sortedQuantity'
+          },
+          {
             title: '单位',
             dataIndex: 'unit'
           },
@@ -288,6 +302,58 @@
       }
     },
     methods: {
+      inboundStatusMeta (status) {
+        const s = status === undefined || status === null ? '' : String(status)
+        if (s === '1' || s === '已审核') return { label: '已审核', color: 'green' }
+        if (s === '分拣中') return { label: '分拣中', color: 'blue' }
+        if (s === '分拣完成') return { label: '分拣完成', color: 'cyan' }
+        return { label: '待处理', color: 'orange' }
+      },
+      canAuditInbound (record) {
+        const s = record.status
+        if (s === '1' || s === '已审核') return false
+        if (s === '分拣中') return false
+        return s === '0' || s === '待处理' || s === '分拣完成'
+      },
+      canUnAuditInbound (record) {
+        const s = record.status
+        return s === '1' || s === '已审核'
+      },
+      canEditInbound (record) {
+        const s = record.status
+        return s === '0' || s === '待处理'
+      },
+      canStartSorting (record) {
+        const s = record.status
+        return s === '0' || s === '待处理'
+      },
+      canCancelSorting (record) {
+        return record.status === '分拣中'
+      },
+      startSorting (record) {
+        wcsSowingWallInboundStartSorting({ id: record.id }).then((res) => {
+          if (res.success) {
+            this.$message.success('已开始分拣')
+            this.$refs.table.refresh()
+          } else {
+            this.$message.error(res.message || '操作失败')
+          }
+        }).catch((err) => {
+          this.$message.error(err.message || '请求失败')
+        })
+      },
+      cancelSorting (record) {
+        wcsSowingWallInboundCancelSorting({ id: record.id }).then((res) => {
+          if (res.success) {
+            this.$message.success('已取消分拣')
+            this.$refs.table.refresh()
+          } else {
+            this.$message.error(res.message || '操作失败')
+          }
+        }).catch((err) => {
+          this.$message.error(err.message || '请求失败')
+        })
+      },
       handleAdd() {
         this.$refs.editForm.add()
       },
@@ -339,7 +405,8 @@
           okText: '确定',
           cancelText: '取消',
           onOk: () => {
-            wcsSowingWallInboundDelete({ ids: this.selectedRowKeys }).then((res) => {
+            const paramIds = this.selectedRowKeys.map((d) => ({ id: d }))
+            wcsSowingWallInboundDelete(paramIds).then((res) => {
               if (res.success) {
                 this.$message.success('删除成功')
                 this.$refs.table.refresh()
@@ -353,7 +420,7 @@
         })
       },
       singleDelete(record) {
-        wcsSowingWallInboundDelete({ ids: [record.id] }).then((res) => {
+        wcsSowingWallInboundDelete([{ id: record.id }]).then((res) => {
           if (res.success) {
             this.$message.success('删除成功')
             this.$refs.table.refresh()

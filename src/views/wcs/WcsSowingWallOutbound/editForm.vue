@@ -174,6 +174,7 @@
     :visible="locationSelectModalVisible"
     :location-list="locationList"
     :allow-clear="false"
+    :show-stock-only-toggle="true"
     :selected-code="boundLocationCode"
     @pick="handleLocationPick"
     @cancel="handleLocationModalCancel"

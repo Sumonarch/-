@@ -168,10 +168,10 @@
       return {
         pagination: {
           current: 1,
-          pageSize: 10,
+          pageSize: 20,
           total: 0,
           showSizeChanger: true,
-          pageSizeOptions: ['10', '50', '100', '200', '500'],
+          pageSizeOptions: ['10', '20', '50', '100', '200', '500'],
           showTotal: total => `共 ${total} 条`
         },
         orderStatus: [], // 订单状态
@@ -356,7 +356,7 @@
       },
 
       // 统一加载数据
-      async loadTableData(pager = { current: 1, pageSize: 10 }) {
+      async loadTableData(pager = { current: 1, pageSize: 20 }) {
         this.loading = true
         try {
           const parameter = {

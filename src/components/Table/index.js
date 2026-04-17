@@ -38,7 +38,7 @@ export default {
     },
     pageSize: {
       type: Number,
-      default: 10
+      default: 20
     },
     showSizeChanger: {
       type: Boolean,
@@ -140,9 +140,12 @@ export default {
      * @param Boolean bool
      */
     refresh (bool = false) {
-      bool && (this.localPagination = Object.assign({}, {
-        current: 1, pageSize: this.pageSize
-      }))
+      // 查询等场景只回到第一页，保留用户已选的每页条数（勿用 props 默认 pageSize 覆盖）
+      if (bool && this.localPagination) {
+        this.localPagination = Object.assign({}, this.localPagination, {
+          current: 1
+        })
+      }
       this.loadData()
     },
     /**

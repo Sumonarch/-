@@ -1,11 +1,20 @@
 import { axios } from '@/utils/request'
 
-/** 最近下发任务（内存） */
+/** 最近下发任务（数据库持久化） */
 export function stackerCraneTaskList (parameter) {
   return axios({
     url: '/StackerCrane/TaskList',
     method: 'get',
     params: parameter
+  })
+}
+
+/** 人工将仍为待反馈/执行中的任务标为已完成 */
+export function stackerCraneManualComplete (data) {
+  return axios({
+    url: '/StackerCrane/ManualCompleteTask',
+    method: 'post',
+    data
   })
 }
 
@@ -17,10 +26,26 @@ export function stackerCraneReadState () {
   })
 }
 
+/** 仅建 TCP/Modbus，不读寄存器；后端已 AllowAnonymous，可不登录联调网络 */
+export function stackerCranePing () {
+  return axios({
+    url: '/StackerCrane/Ping',
+    method: 'get'
+  })
+}
+
+/** 断开并立即按配置重连 Modbus（重新对接堆垛机） */
+export function stackerCraneReconnect () {
+  return axios({
+    url: '/StackerCrane/Reconnect',
+    method: 'post'
+  })
+}
+
 /**
- * 下发任务（寄存器 4～15）
+ * 下发任务（寄存器 4～15），直接写 PLC
  * @param data 请求体，camelCase 与后端一致
- * @param params { applyRules?: boolean; bypassQueue?: boolean } UseQueue=true 时默认入 WCS 队列；bypassQueue=true 则直接写 PLC（应急/联调）
+ * @param params { applyRules?: boolean }
  */
 export function stackerCraneWriteTask (data, params) {
   return axios({
@@ -31,30 +56,12 @@ export function stackerCraneWriteTask (data, params) {
   })
 }
 
-/** WCS 任务队列快照（内存，每机独立） */
-export function stackerCraneQueueSnapshot (parameter) {
-  return axios({
-    url: '/StackerCrane/QueueSnapshot',
-    method: 'get',
-    params: parameter || {}
-  })
-}
-
 /** 调度器设备状态：Idle / Running / Fault / Pause */
 export function stackerCraneSchedulerDeviceState (parameter) {
   return axios({
     url: '/StackerCrane/SchedulerDeviceState',
     method: 'get',
     params: parameter || {}
-  })
-}
-
-/** 取消 Wait 状态队列项 */
-export function stackerCraneCancelQueueItem (queueItemId) {
-  return axios({
-    url: '/StackerCrane/CancelQueueItem',
-    method: 'post',
-    params: { queueItemId }
   })
 }
 
@@ -72,5 +79,14 @@ export function stackerCraneClearSchedulerFault () {
   return axios({
     url: '/StackerCrane/ClearSchedulerFault',
     method: 'post'
+  })
+}
+
+/** 其它入/出库明细各一条：先入后出顺序批次 */
+export function stackerCraneDispatchSequentialInboundThenOutbound (data) {
+  return axios({
+    url: '/StackerCrane/DispatchSequentialInboundThenOutbound',
+    method: 'post',
+    data
   })
 }

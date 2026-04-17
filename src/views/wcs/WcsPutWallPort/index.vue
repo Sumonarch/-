@@ -34,9 +34,9 @@
         :data="loadData"
         :rowKey="(record) => record.id"
         :pagination="{
-          pageSizeOptions: ['10', '50', '100'],
+          pageSizeOptions: ['10', '20', '50', '100'],
           showSizeChanger: true,
-          pageSize: 10,
+          pageSize: 20,
           showTotal: (total) => `共 ${total} 条`
         }"
       >
@@ -99,8 +99,8 @@
               </a-form-item>
             </a-col>
           </a-row>
-          <a-form-item label="格口全码（可空，默认墙-分区-格口）">
-            <a-input v-decorator="['portCode']" placeholder="留空则由后端自动生成" />
+          <a-form-item label="格口全码（可空）" extra="留空时默认：播种墙编号-分区-格口号">
+            <a-input v-decorator="['portCode']" placeholder="例：PW-02-A-01，留空则自动生成" />
           </a-form-item>
           <a-row :gutter="16">
             <a-col :span="12">
@@ -241,9 +241,18 @@ export default {
       this.modalTitle = '编辑播种墙格口'
       this.modalVisible = true
       this.$nextTick(() => {
+        const wall = (record.putWallNo || '').trim()
+        const z = (record.zone || '').trim()
+        const n = (record.portNo || '').trim()
+        const legacyAuto = wall && z && n ? `PW-OUT-${z}-${n}` : ''
+        let portCode = record.portCode
+        const trimmed = (portCode || '').trim()
+        if (wall && z && n && (trimmed === legacyAuto || trimmed === '')) {
+          portCode = `${wall}-${z}-${n}`
+        }
         this.form.setFieldsValue({
           id: record.id,
-          portCode: record.portCode,
+          portCode,
           putWallNo: record.putWallNo,
           zone: record.zone,
           portNo: record.portNo,

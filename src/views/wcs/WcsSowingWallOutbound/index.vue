@@ -43,9 +43,9 @@
       <s-table ref="table" :columns="columns" :data="loadData" :alert="options.alert" :rowKey="(record) => record.id"
         :rowSelection="options.rowSelection"
         :pagination="{
-          pageSizeOptions: ['10', '50', '100', '200', '500'], 
+          pageSizeOptions: ['10', '20', '50', '100', '200', '500'], 
           showSizeChanger: true, 
-          pageSize: 10, 
+          pageSize: 20, 
           showTotal: (total) => `共 ${total} 条` 
         }"
       >
@@ -693,7 +693,8 @@
           okText: '确定',
           cancelText: '取消',
           onOk: () => {
-            wcsSowingWallOutboundDelete({ ids: this.selectedRowKeys }).then((res) => {
+            const paramIds = this.selectedRowKeys.map((d) => ({ id: d }))
+            wcsSowingWallOutboundDelete(paramIds).then((res) => {
               if (res.success) {
                 this.$message.success('删除成功')
                 this.$refs.table.refresh()
@@ -707,7 +708,7 @@
         })
       },
       singleDelete(record) {
-        wcsSowingWallOutboundDelete({ ids: [record.id] }).then((res) => {
+        wcsSowingWallOutboundDelete([{ id: record.id }]).then((res) => {
           if (res.success) {
             this.$message.success('删除成功')
             this.$refs.table.refresh()

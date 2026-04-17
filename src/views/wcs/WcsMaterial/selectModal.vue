@@ -11,7 +11,7 @@
       :data-source="materialList"
       rowKey="materialCode"
       :row-selection="{ selectedRowKeys: selectedRowKeys, onChange: handleSelectChange }"
-      :pagination="{ pageSize: 10 }"
+      :pagination="{ pageSize: 20 }"
     >
     </a-table>
   </a-modal>
@@ -19,7 +19,7 @@
 
 <script>
 import { wcsMaterialList } from '@/api/modular/wcs/WcsMaterial'
-import { wcsInventoryPage } from '@/api/modular/wcs/WcsInventory'
+import { wcsInventoryPage, wcsInventoryMaterialStockTotals } from '@/api/modular/wcs/WcsInventory'
 
 export default {
   props: {
@@ -36,6 +36,11 @@ export default {
     locationText: {
       type: String,
       default: ''
+    },
+    /** true：不按库位过滤，展示各物料全库剩余库存合计（其它出库） */
+    aggregateStock: {
+      type: Boolean,
+      default: false
     }
   },
   data () {
@@ -64,6 +69,17 @@ export default {
   },
   computed: {
     tableColumns () {
+      if (this.aggregateStock) {
+        return [
+          ...this.baseColumns,
+          {
+            title: '剩余库存',
+            dataIndex: 'locationStockQty',
+            width: 120,
+            customRender: (text) => (text === undefined || text === null ? '0' : text)
+          }
+        ]
+      }
       if (!this.locationId) {
         return this.baseColumns
       }
@@ -98,6 +114,11 @@ export default {
       if (this.visible) {
         this.getMaterialList()
       }
+    },
+    aggregateStock () {
+      if (this.visible) {
+        this.getMaterialList()
+      }
     }
   },
   methods: {
@@ -109,7 +130,17 @@ export default {
       }
       const materials = matRes.data
       let invByMaterial = new Map()
-      if (this.locationId) {
+      if (this.aggregateStock) {
+        try {
+          const invRes = await wcsInventoryMaterialStockTotals()
+          const obj = invRes.data && typeof invRes.data === 'object' ? invRes.data : {}
+          Object.keys(obj).forEach((k) => {
+            invByMaterial.set(String(k), Number(obj[k]) || 0)
+          })
+        } catch (e) {
+          invByMaterial = new Map()
+        }
+      } else if (this.locationId) {
         try {
           const invRes = await wcsInventoryPage({
             locationId: this.locationId,
@@ -129,9 +160,14 @@ export default {
       }
       this.materialList = materials.map((m) => {
         const mid = m.id != null ? String(m.id) : ''
-        const locationStockQty = this.locationId
-          ? (invByMaterial.has(mid) ? invByMaterial.get(mid) : 0)
-          : undefined
+        let locationStockQty
+        if (this.aggregateStock) {
+          locationStockQty = invByMaterial.has(mid) ? invByMaterial.get(mid) : 0
+        } else if (this.locationId) {
+          locationStockQty = invByMaterial.has(mid) ? invByMaterial.get(mid) : 0
+        } else {
+          locationStockQty = undefined
+        }
         return { ...m, locationStockQty }
       })
     },
