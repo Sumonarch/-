@@ -486,10 +486,10 @@ export default {
 }
 .asrs-svg {
   width: 100%;
-  height: auto;
-  max-height: ~"min(64vh, 620px)";
+  height: 100%;
+  max-height: none;
   flex: 1;
-  min-height: 300px;
+  min-height: 0;
 }
 .asrs-cell-label {
   paint-order: stroke fill;

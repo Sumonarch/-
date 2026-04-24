@@ -31,6 +31,28 @@
         </a-form>
       </div>
     </x-card>
+    <a-card :bordered="false" style="margin-bottom: 16px">
+      <a-descriptions :column="4" size="small" title="队列概况">
+        <a-descriptions-item label="待执行">
+          {{ queueStats.pendingCount }}
+        </a-descriptions-item>
+        <a-descriptions-item label="执行中">
+          {{ queueStats.runningCount }}
+        </a-descriptions-item>
+        <a-descriptions-item label="失败未处理">
+          {{ queueStats.failedCount }}
+        </a-descriptions-item>
+        <a-descriptions-item label="最老待执行已等待">
+          {{ formatWaitSec(queueStats.oldestPendingWaitSeconds) }}
+        </a-descriptions-item>
+        <a-descriptions-item label="最近完成">
+          {{ formatTime(queueStats.lastCompletedFinishedTime) }}
+        </a-descriptions-item>
+        <a-descriptions-item label="最近失败">
+          {{ formatTime(queueStats.lastFailedFinishedTime) }}
+        </a-descriptions-item>
+      </a-descriptions>
+    </a-card>
     <a-card :bordered="false">
       <s-table
         ref="table"
@@ -53,7 +75,7 @@
           >
             <a-button type="primary" icon="caret-right" :loading="processNextLoading">立即执行</a-button>
           </a-popconfirm>
-          <a-button icon="reload" style="margin-left: 8px" @click="$refs.table.refresh(false)">刷新</a-button>
+          <a-button icon="reload" style="margin-left: 8px" @click="refreshAll">刷新</a-button>
         </template>
         <span slot="eventType" slot-scope="text">
           <a-tooltip :title="text">
@@ -77,6 +99,13 @@
         <span slot="time" slot-scope="text">
           {{ formatTime(text) }}
         </span>
+        <span slot="action" slot-scope="text, record">
+          <a
+            v-if="record.status === '失败'"
+            @click="retryFailed(record.id)"
+          >重新入队</a>
+          <span v-else>—</span>
+        </span>
       </s-table>
     </a-card>
   </div>
@@ -84,11 +113,13 @@
 
 <script>
 import { STable, XCard } from '@/components'
-import { wcsMessageQueuePage, wcsMessageQueueProcessNextNow } from '@/api/modular/wcs/WcsMessageQueue'
+import { wcsMessageQueuePage, wcsMessageQueueProcessNextNow, wcsMessageQueueStats, wcsMessageQueueRetryFailed } from '@/api/modular/wcs/WcsMessageQueue'
 
 const EVENT_LABELS = {
   'Stacker.OtherInbound.ExecuteWarehouse': '其它入库·执行入库堆垛',
   'Stacker.OtherInbound.Redispatch': '其它入库·重发堆垛',
+  'Stacker.Putaway.ExecuteWarehouse': '上架单·执行堆垛',
+  'Stacker.Putaway.Redispatch': '上架单·重发堆垛',
   'Stacker.OtherOutbound.ExecuteWarehouse': '其它出库·执行出库堆垛',
   'Stacker.OtherOutbound.Redispatch': '其它出库·重发堆垛',
   'Stacker.OtherOutbound.Dispatch': '其它出库·下发堆垛'
@@ -98,6 +129,14 @@ export default {
   components: { XCard, STable },
   data () {
     return {
+      queueStats: {
+        pendingCount: 0,
+        runningCount: 0,
+        failedCount: 0,
+        oldestPendingWaitSeconds: null,
+        lastCompletedFinishedTime: null,
+        lastFailedFinishedTime: null
+      },
       processNextLoading: false,
       selectedRowKeys: [],
       selectedRows: [],
@@ -113,7 +152,8 @@ export default {
         { title: '错误信息', dataIndex: 'errorMessage', scopedSlots: { customRender: 'errorMessage' } },
         { title: '创建时间', dataIndex: 'createdTime', scopedSlots: { customRender: 'time' }, width: 168 },
         { title: '开始时间', dataIndex: 'startedTime', scopedSlots: { customRender: 'time' }, width: 168 },
-        { title: '结束时间', dataIndex: 'finishedTime', scopedSlots: { customRender: 'time' }, width: 168 }
+        { title: '结束时间', dataIndex: 'finishedTime', scopedSlots: { customRender: 'time' }, width: 168 },
+        { title: '操作', key: 'action', width: 100, fixed: 'right', scopedSlots: { customRender: 'action' } }
       ],
       loadData: (parameter) => {
         const q = {}
@@ -123,15 +163,29 @@ export default {
       }
     }
   },
+  mounted () {
+    this.loadQueueStats()
+  },
   methods: {
+    loadQueueStats () {
+      wcsMessageQueueStats()
+        .then((res) => {
+          const ok = res && (res.success === true || res.Success === true)
+          if (ok && res.data) this.queueStats = res.data
+        })
+        .catch(() => { /* 忽略，列表仍可用 */ })
+    },
     processNextNow () {
       this.processNextLoading = true
       wcsMessageQueueProcessNextNow()
         .then((res) => {
           const ok = res && (res.success === true || res.Success === true)
           if (ok) {
-            this.$message.success(res.message || res.Message || '已触发调度')
+            const extra = (res.data && (res.data.stats)) ? '（见概况）' : ''
+            this.$message.success((res.message || res.Message || '已触发调度') + extra)
+            if (res.data && res.data.stats) this.queueStats = res.data.stats
             this.$refs.table.refresh(false)
+            this.loadQueueStats()
           } else {
             this.$message.error(res.message || res.Message || '触发失败')
           }
@@ -143,9 +197,34 @@ export default {
           this.processNextLoading = false
         })
     },
+    retryFailed (id) {
+      this.$confirm({
+        title: '该失败记录将改回「待执行」，是否继续？',
+        onOk: () => wcsMessageQueueRetryFailed(id).then((res) => {
+          const ok = res && (res.success === true || res.Success === true)
+          if (ok) {
+            this.$message.success('已重新入队')
+            this.$refs.table.refresh(false)
+            this.loadQueueStats()
+          } else {
+            this.$message.error((res && res.message) || '操作失败')
+          }
+        })
+      })
+    },
+    formatWaitSec (v) {
+      if (v == null || v === undefined) return '—'
+      if (v < 60) return `${Math.floor(v)} 秒`
+      if (v < 3600) return `${(v / 60).toFixed(1)} 分钟`
+      return `${(v / 3600).toFixed(1)} 小时`
+    },
     resetQuery () {
       this.queryParam = { name: undefined, code: undefined }
       this.$refs.table.refresh(true)
+    },
+    refreshAll () {
+      this.$refs.table.refresh(false)
+      this.loadQueueStats()
     },
     onSelectChange (selectedRowKeys, selectedRows) {
       this.selectedRowKeys = selectedRowKeys
@@ -175,6 +254,9 @@ export default {
         const o = JSON.parse(raw)
         const parts = []
         if (o.orderNo) parts.push(`单号 ${o.orderNo}`)
+        if (o.outboundDetailOrdinal != null && o.outboundDetailTotal != null) {
+          parts.push(`明细任务 ${o.outboundDetailOrdinal}/${o.outboundDetailTotal}`)
+        }
         if (o.outboundLocationOrdinal != null && o.outboundLocationTotal != null) {
           parts.push(`库位任务 ${o.outboundLocationOrdinal}/${o.outboundLocationTotal}`)
         }

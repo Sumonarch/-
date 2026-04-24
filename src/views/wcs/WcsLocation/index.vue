@@ -107,6 +107,11 @@
             :disabled="selectedRowKeys.length === 0">
             选择导出
           </a-button>
+          <a-button
+            style="margin-left: 10px"
+            :disabled="selectedRowKeys.length < 1"
+            @click="openBatchStatusModal"
+          >批量修改库位状态</a-button>
           <a-button style="margin-left: 10px" type="danger" :disabled="selectedRowKeys.length < 1"
              @click="batchDelete">
             <a-icon type="delete" />批量删除
@@ -147,6 +152,23 @@
       <import-form ref="importForm" @ok="handleOk" />
       <edit-form ref="editForm" @ok="handleOk" />
       <location-inventory-modal ref="locationInventoryModal" />
+
+      <a-modal
+        title="批量修改库位状态"
+        :visible="batchStatusVisible"
+        :confirmLoading="batchStatusSubmitting"
+        okText="确定"
+        cancelText="取消"
+        @ok="submitBatchStatus"
+        @cancel="closeBatchStatusModal"
+      >
+        <p style="margin-bottom: 12px; color: rgba(0,0,0,.65)">已选 <b>{{ selectedRowKeys.length }}</b> 个库位，将统一设为目标状态（与列表筛选中的状态一致）。</p>
+        <a-form-item label="新状态" :labelCol="{ span: 5 }" :wrapperCol="{ span: 18 }" style="margin-bottom: 0">
+          <a-select v-model="batchStatusTarget" placeholder="请选择" style="width: 100%">
+            <a-select-option v-for="opt in locationStatusOptions" :key="opt" :value="opt">{{ opt }}</a-select-option>
+          </a-select>
+        </a-form-item>
+      </a-modal>
 
       <a-drawer
         :title="locationDetailTitle"
@@ -200,7 +222,7 @@
 
 <script>
   import { STable, XCard, XDown } from '@/components'
-  import { wcsLocationPage, wcsLocationDelete, wcsLocationExport, wcsLocationExportSelected } from '@/api/modular/wcs/WcsLocation'
+  import { wcsLocationPage, wcsLocationDelete, wcsLocationExport, wcsLocationExportSelected, wcsLocationBatchUpdateStatus } from '@/api/modular/wcs/WcsLocation'
   import { wcsInventoryPage } from '@/api/modular/wcs/WcsInventory'
   import importForm from './importForm'
   import editForm from './editForm'
@@ -220,6 +242,10 @@
       return {
         hasSearched: false,
         queryParam: {},
+        locationStatusOptions: ['空闲', '占用', '锁定', '预留', '故障', '满', '半空'],
+        batchStatusVisible: false,
+        batchStatusSubmitting: false,
+        batchStatusTarget: '空闲',
         columns: [
           {
             title: '库位编码',
@@ -528,6 +554,45 @@
         this.wcsLocationDelete(param)
       },
 
+      openBatchStatusModal () {
+        if (this.selectedRowKeys.length < 1) {
+          this.$message.warning('请先选择库位')
+          return
+        }
+        this.batchStatusTarget = '空闲'
+        this.batchStatusVisible = true
+      },
+      closeBatchStatusModal () {
+        this.batchStatusVisible = false
+        this.batchStatusSubmitting = false
+      },
+      submitBatchStatus () {
+        if (!this.batchStatusTarget) {
+          this.$message.warning('请选择新状态')
+          return
+        }
+        if (this.selectedRowKeys.length < 1) {
+          this.$message.warning('请先选择库位')
+          return
+        }
+        this.batchStatusSubmitting = true
+        wcsLocationBatchUpdateStatus({
+          ids: this.selectedRowKeys,
+          status: this.batchStatusTarget
+        }).then((res) => {
+          if (res.success) {
+            this.$message.success(res.message || '批量更新成功')
+            this.closeBatchStatusModal()
+            this.$refs.table.clearRefreshSelected()
+          } else {
+            this.$message.error(res.message || '更新失败')
+          }
+        }).catch((err) => {
+          this.$message.error('更新错误：' + (err && err.message ? err.message : '未知错误'))
+        }).finally(() => {
+          this.batchStatusSubmitting = false
+        })
+      },
       batchDelete() {
         const paramIds = this.selectedRowKeys.map((d) => {
           return { 'id': d }

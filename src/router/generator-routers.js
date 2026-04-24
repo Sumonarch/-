@@ -31,9 +31,41 @@ const constantRouterComponents = {
   'wcs/WcsMessageQueue/index': () => import('@/views/wcs/WcsMessageQueue/index.vue'),
   'wcs/WcsMaterialStockFlow/index': () => import('@/views/wcs/WcsMaterialStockFlow/index.vue'),
   'wcs/WcsInboundAllocationPolicy/index': () => import('@/views/wcs/WcsInboundAllocationPolicy/index.vue'),
+  'wcs/WcsPutawayOrder/index': () => import('@/views/wcs/WcsPutawayOrder/index.vue'),
   'wcs/WcsPutWallPort/index': () => import('@/views/wcs/WcsPutWallPort/index.vue'),
+  'wcs/WcsPallet/index': () => import('@/views/wcs/WcsPallet/index.vue'),
   'wcs/WcsSowingWallOutboundWave/index': () => import('../views/wcs/WcsSowingWallOutboundWave/index.vue'),
   'dashboard/BigScreen/index': () => import('@/views/dashboard/BigScreen/index.vue')
+}
+
+/**
+ * 将部分固定子菜单挂到后台目录菜单下（以 meta.title 匹配：库存管理、入库管理、基础资料、出库管理）。
+ * 未匹配时保持为根级，不阻断登录。
+ */
+function assignWcsStaticMenuParents (flatList) {
+  const parentTitleByKey = {
+    wcsLogisticsStockFlow: '库存管理',
+    wcsInboundAllocationPolicy: '入库管理',
+    wcsPutawayOrder: '入库管理',
+    wcsPutWallPort: '基础资料',
+    wcsPallet: '基础资料',
+    wcsSowingWallOutboundWave: '出库管理'
+  }
+  const findIdByMenuTitle = (title) => {
+    const m = flatList.find((x) => x && x.meta && x.meta.title === title)
+    return m && m.id != null ? m.id : null
+  }
+  const cache = Object.create(null)
+  const resolve = (t) => {
+    if (cache[t] === undefined) cache[t] = findIdByMenuTitle(t)
+    return cache[t]
+  }
+  flatList.forEach((item) => {
+    const want = parentTitleByKey[item.key]
+    if (!want) return
+    const pid = resolve(want)
+    if (pid) item.pid = pid
+  })
 }
 
 /** 无需在后台菜单配置的固定页面，登录生成路由时自动并入 */
@@ -48,8 +80,18 @@ const staticExtraMenus = [
     meta: { title: '仓储运营大屏', icon: 'laptop', show: true }
   },
   {
-    id: 999991,
+    id: 'static-wcs-stacker-group',
     pid: '00000000-0000-0000-0000-000000000000',
+    key: 'wcsStackerQueueGroup',
+    name: 'wcsStackerQueueGroup',
+    path: '/wcs-stacker',
+    component: 'RouteView',
+    redirect: '/wcs/stackerCraneTask',
+    meta: { title: '堆垛与队列', icon: 'cluster', show: true }
+  },
+  {
+    id: 999991,
+    pid: 'static-wcs-stacker-group',
     key: 'stackerCraneTask',
     name: 'stackerCraneTask',
     path: '/wcs/stackerCraneTask',
@@ -57,8 +99,17 @@ const staticExtraMenus = [
     meta: { title: '堆垛机任务', icon: 'deployment-unit', show: true }
   },
   {
+    id: 999992,
+    pid: 'static-wcs-stacker-group',
+    key: 'wcsMessageQueue',
+    name: 'wcsMessageQueue',
+    path: '/wcs/message-queue',
+    component: 'wcs/WcsMessageQueue/index',
+    meta: { title: '消息队列', icon: 'ordered-list', show: true }
+  },
+  {
     id: 999993,
-    pid: '00000000-0000-0000-0000-000000000000',
+    pid: 'static-wcs-stacker-group',
     key: 'stackerCraneSettings',
     name: 'stackerCraneSettings',
     path: '/wcs/stacker-crane-settings',
@@ -66,37 +117,17 @@ const staticExtraMenus = [
     meta: { title: '堆垛机与队列策略', icon: 'setting', show: true }
   },
   {
-    id: 999992,
-    pid: '00000000-0000-0000-0000-000000000000',
-    key: 'wcsMessageQueue',
-    name: 'wcsMessageQueue',
-    path: '/wcs/message-queue',
-    component: 'wcs/WcsMessageQueue/index',
-    meta: { title: '消息队列', icon: 'ordered-list', show: true }
-  },
-  // 物料分组（父级 RouteView + 子页）；使用字符串 id，避免与后台数字菜单 id 冲突
-  {
-    id: 'static-wcs-logistics',
-    pid: '00000000-0000-0000-0000-000000000000',
-    key: 'logisticsWcsGroup',
-    name: 'logisticsWcsGroup',
-    path: '/logistics-wcs',
-    component: 'RouteView',
-    redirect: '/logistics-wcs/stock-flow',
-    meta: { title: '物料', icon: 'car', show: true }
-  },
-  {
     id: 'static-wcs-stock-flow',
-    pid: 'static-wcs-logistics',
+    pid: '00000000-0000-0000-0000-000000000000',
     key: 'wcsLogisticsStockFlow',
     name: 'wcsLogisticsStockFlow',
     path: '/logistics-wcs/stock-flow',
     component: 'wcs/WcsMaterialStockFlow/index',
-    meta: { title: '物料库存流水', icon: 'unordered-list', show: true }
+    meta: { title: '库存流水', icon: 'unordered-list', show: true }
   },
   {
     id: 'static-wcs-inbound-allocation-policy',
-    pid: 'static-wcs-logistics',
+    pid: '00000000-0000-0000-0000-000000000000',
     key: 'wcsInboundAllocationPolicy',
     name: 'wcsInboundAllocationPolicy',
     path: '/logistics-wcs/inbound-allocation-policy',
@@ -104,8 +135,17 @@ const staticExtraMenus = [
     meta: { title: '入库分配策略', icon: 'control', show: true }
   },
   {
+    id: 'static-wcs-putaway-order',
+    pid: '00000000-0000-0000-0000-000000000000',
+    key: 'wcsPutawayOrder',
+    name: 'wcsPutawayOrder',
+    path: '/logistics-wcs/putaway-order',
+    component: 'wcs/WcsPutawayOrder/index',
+    meta: { title: '上架单', icon: 'inbox', show: true }
+  },
+  {
     id: 'static-wcs-put-wall-port',
-    pid: 'static-wcs-logistics',
+    pid: '00000000-0000-0000-0000-000000000000',
     key: 'wcsPutWallPort',
     name: 'wcsPutWallPort',
     path: '/logistics-wcs/put-wall-port',
@@ -113,8 +153,17 @@ const staticExtraMenus = [
     meta: { title: '播种墙格口', icon: 'appstore', show: true }
   },
   {
+    id: 'static-wcs-pallet',
+    pid: '00000000-0000-0000-0000-000000000000',
+    key: 'wcsPallet',
+    name: 'wcsPallet',
+    path: '/logistics-wcs/pallet',
+    component: 'wcs/WcsPallet/index',
+    meta: { title: 'IWMS托盘', icon: 'block', show: true }
+  },
+  {
     id: 'static-wcs-sowing-outbound-wave',
-    pid: 'static-wcs-logistics',
+    pid: '00000000-0000-0000-0000-000000000000',
     key: 'wcsSowingWallOutboundWave',
     name: 'wcsSowingWallOutboundWave',
     path: '/logistics-wcs/sowing-outbound-waves',
@@ -261,6 +310,7 @@ export const generatorDynamicRouter = (data) => {
         resNav.push(m)
       }
     })
+    assignWcsStaticMenuParents(resNav)
     const menuNav = []
     const childrenNav = []
     //      后端数据, 根级树数组,  根级 PID

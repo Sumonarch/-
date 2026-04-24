@@ -62,11 +62,21 @@
           <a-form-item v-show="!isAdd" label="Id">
             <a-input v-decorator="['id']" disabled />
           </a-form-item>
-          <a-form-item label="策略编码">
+          <a-form-item label="策略编码" :extra="isAdd ? '新增时自动生成唯一编码，可点击右侧图标重新生成；编辑时可修改' : undefined">
             <a-input
               v-decorator="['policyCode', { rules: [{ required: true, message: '必填' }] }]"
-              placeholder="唯一，如 COMMON_NEAREST"
-            />
+              :read-only="isAdd"
+              :placeholder="isAdd ? '系统自动生成' : '唯一，如 COMMON_NEAREST'"
+            >
+              <a-icon
+                v-if="isAdd"
+                slot="addonAfter"
+                type="reload"
+                title="重新生成编码"
+                style="cursor: pointer"
+                @click="regeneratePolicyCode"
+              />
+            </a-input>
           </a-form-item>
           <a-form-item label="显示名称">
             <a-input v-decorator="['policyName']" />
@@ -171,6 +181,13 @@ import {
   wcsInboundAllocationPolicyEdit,
   wcsInboundAllocationPolicyDelete
 } from '@/api/modular/wcs/WcsInboundAllocationPolicy'
+
+/** 入库分配策略编码：大写+数字+下划线，长度远小于库表 64 上限 */
+function buildAutoPolicyCode () {
+  const ts = Date.now().toString(36).toUpperCase()
+  const rnd = Math.random().toString(36).substring(2, 8).toUpperCase()
+  return `IAP_${ts}_${rnd}`
+}
 
 function defaultRuleBuilder () {
   return {
@@ -326,6 +343,10 @@ export default {
         this.$message.warning('原评分 JSON 无法解析，已使用默认权重')
       }
     },
+    regeneratePolicyCode () {
+      if (!this.isAdd) return
+      this.form.setFieldsValue({ policyCode: buildAutoPolicyCode() })
+    },
     handleAdd () {
       this.isAdd = true
       this.modalTitle = '新增入库分配策略'
@@ -335,6 +356,7 @@ export default {
       this.$nextTick(() => {
         this.form.resetFields()
         this.form.setFieldsValue({
+          policyCode: buildAutoPolicyCode(),
           priority: 100,
           isEnabled: true
         })

@@ -18,6 +18,14 @@
             <span class="bs-clock">{{ clockText }}</span>
             <span class="bs-updated">数据刷新 {{ dataTime }}</span>
             <a-button
+              type="primary"
+              ghost
+              class="bs-toggle-iwms-btn"
+              @click="toggleIwms"
+            >
+              {{ iwmsVisible ? '隐藏底栏' : '显示底栏' }}
+            </a-button>
+            <a-button
               v-if="screenfullOk"
               type="primary"
               ghost
@@ -133,6 +141,124 @@
             <div ref="chartDevice" class="bs-chart bs-chart--device" />
           </div>
         </section>
+
+        <section v-show="iwmsVisible" class="bs-iwms">
+          <div class="bs-panel bs-panel--iwms-chart">
+            <div class="bs-panel__head">
+              <span class="bs-panel__title">IWMS · 库存健康度</span>
+              <span class="bs-panel__tag">低分优先</span>
+            </div>
+            <div ref="chartIwmsHealth" class="bs-chart bs-chart--iwms" />
+          </div>
+          <div class="bs-panel bs-panel--iwms-ml">
+            <div class="bs-panel__head">
+              <span class="bs-panel__title">IWMS · ML 上架库位</span>
+              <span class="bs-panel__tag">FastForest</span>
+            </div>
+            <div class="bs-ml-body">
+              <div class="bs-ml-toolbar">
+                <a-select
+                  v-model="selectedMaterialId"
+                  show-search
+                  allow-clear
+                  placeholder="选择物料（可搜索编码/名称）"
+                  size="large"
+                  class="bs-ml-select"
+                  :filter-option="filterMaterialOption"
+                  option-filter-prop="children"
+                  dropdown-class-name="bs-ml-dropdown"
+                  @change="onMaterialForMlChange"
+                >
+                  <a-select-option
+                    v-for="m in materialOptionsForMl"
+                    :key="materialRowKey(m)"
+                    :value="materialRowKey(m)"
+                  >
+                    {{ materialRowLabel(m) }}
+                  </a-select-option>
+                </a-select>
+                <a-select
+                  v-model="mlTopN"
+                  size="large"
+                  class="bs-ml-topn"
+                  @change="onMlTopNChange"
+                >
+                  <a-select-option :value="5">Top 5</a-select-option>
+                  <a-select-option :value="8">Top 8</a-select-option>
+                  <a-select-option :value="10">Top 10</a-select-option>
+                  <a-select-option :value="15">Top 15</a-select-option>
+                </a-select>
+                <a-button
+                  type="primary"
+                  ghost
+                  size="large"
+                  class="bs-ml-btn"
+                  :loading="mlRecommendLoading"
+                  :disabled="!selectedMaterialId"
+                  @click="fetchMlRecommend"
+                >
+                  刷新
+                </a-button>
+              </div>
+              <div class="bs-ml-hint">
+                基于规则候选池 + ML 适宜度重排；无模型时等同规则顺序。可先调用 TrainLocationRankModel 训练。
+              </div>
+              <div v-if="mlRecommendError" class="bs-ml-err">{{ mlRecommendError }}</div>
+              <div class="bs-ml-table-wrap">
+                <table v-if="mlRecommendRows.length" class="bs-ml-table">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>库位</th>
+                      <th>ML分</th>
+                      <th>规则分</th>
+                      <th>说明</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="(row, idx) in mlRecommendRows" :key="row.locationId || row.LocationId || idx">
+                      <td>{{ idx + 1 }}</td>
+                      <td class="mono">{{ row.locationCode || row.LocationCode || '—' }}</td>
+                      <td class="num">
+                        {{ formatMlScore(row.mlSuitabilityScore != null ? row.mlSuitabilityScore : row.MlSuitabilityScore) }}
+                      </td>
+                      <td class="num">{{ formatRuleScore(row.score != null ? row.score : row.Score) }}</td>
+                      <td class="reason">{{ row.reason || row.Reason || '—' }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <a-empty
+                  v-else-if="!mlRecommendLoading"
+                  class="bs-ml-empty"
+                  :description="selectedMaterialId ? '暂无可用推荐库位' : '请先选择物料'"
+                />
+              </div>
+            </div>
+          </div>
+          <div class="bs-panel bs-panel--iwms-nl">
+            <div class="bs-panel__head">
+              <span class="bs-panel__title">IWMS · 智能问数</span>
+              <span class="bs-panel__tag">Semantic Kernel</span>
+            </div>
+            <div class="bs-nl-box">
+              <a-input-search
+                v-model="nlQuestion"
+                placeholder="例如：今天出库多少件？在库总件数？有多少种 SKU 有库存？"
+                size="large"
+                :loading="nlLoading"
+                enter-button="提问"
+                @search="askNl"
+              />
+              <div class="bs-nl-answer">
+                <div v-if="nlAnswer" class="bs-nl-text">{{ nlAnswer }}</div>
+                <div v-else-if="nlHint" class="bs-nl-hint">{{ nlHint }}</div>
+                <div v-else class="bs-nl-hint muted">
+                  需在服务端开启 SemanticKernel:Enabled，并启动 Ollama（或兼容 OpenAI 端点）。
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   </div>
@@ -143,6 +269,8 @@ import * as echarts from 'echarts'
 import screenfull from 'screenfull'
 import moment from 'moment'
 import { wcsWarehouseScreenData } from '@/api/modular/wcs/WcsWarehouseScreen'
+import { wcsMaterialList } from '@/api/modular/wcs/WcsMaterial'
+import { iwmsInventoryHealth, iwmsNaturalLanguageQuery, iwmsRecommendPutawayMl } from '@/api/modular/wcs/IwmsIntelligence'
 import AsrsSvgPanel from './AsrsSvgPanel.vue'
 import SowingWallPanel from './SowingWallPanel.vue'
 
@@ -204,7 +332,19 @@ export default {
       flowDaily: [],
       flowWeekly: [],
       flowMonthly: [],
-      visualTab: 'asrs'
+      visualTab: 'asrs',
+      nlQuestion: '',
+      nlAnswer: '',
+      nlHint: '',
+      nlLoading: false,
+      iwmsHealthList: [],
+      materialList: [],
+      selectedMaterialId: undefined,
+      mlTopN: 8,
+      mlRecommendLoading: false,
+      mlRecommendRows: [],
+      mlRecommendError: '',
+      iwmsVisible: true
     }
   },
   computed: {
@@ -223,6 +363,9 @@ export default {
         month: '出入库（按月 · 近12月）'
       }
       return t[this.flowPeriod] || t.today
+    },
+    materialOptionsForMl () {
+      return (this.materialList || []).filter(m => !!this.materialRowKey(m))
     }
   },
   mounted () {
@@ -233,9 +376,14 @@ export default {
       this.initChartsShell()
       this.updateScale()
       this.fetchScreenData()
+      this.fetchIwmsHealth()
+      this.fetchMaterialsForMl()
     })
     window.addEventListener('resize', this.updateScale, { passive: true })
-    this.refreshTimer = setInterval(this.fetchScreenData, 30000)
+    this.refreshTimer = setInterval(() => {
+      this.fetchScreenData()
+      this.fetchIwmsHealth()
+    }, 30000)
     if (screenfull.isEnabled) {
       this.fsCb = () => {
         this.isFullscreen = screenfull.isFullscreen
@@ -293,6 +441,15 @@ export default {
       if (!el) return
       screenfull.toggle(el)
     },
+    toggleIwms () {
+      this.iwmsVisible = !this.iwmsVisible
+      this.$nextTick(() => {
+        this.resizeCharts()
+        if (this.iwmsVisible && this.iwmsHealthList.length) {
+          this.renderIwmsHealthChart(this.iwmsHealthList)
+        }
+      })
+    },
     disposeCharts () {
       this.charts.forEach(c => {
         try {
@@ -300,6 +457,7 @@ export default {
         } catch (e) {}
       })
       this.charts = []
+      this._iwmsHealthChart = null
     },
     resizeCharts () {
       this.charts.forEach(c => {
@@ -307,6 +465,176 @@ export default {
           c.resize()
         } catch (e) {}
       })
+    },
+    async fetchIwmsHealth () {
+      try {
+        const res = await iwmsInventoryHealth({ take: 14 })
+        if (!res || !res.success || !Array.isArray(res.data)) return
+        this.iwmsHealthList = res.data
+        this.$nextTick(() => this.renderIwmsHealthChart(res.data))
+      } catch (e) {
+        /* 大屏不阻断 */
+      }
+    },
+    renderIwmsHealthChart (list) {
+      const el = this.$refs.chartIwmsHealth
+      if (!el || !list.length) return
+      let c = this._iwmsHealthChart
+      if (!c) {
+        c = echarts.init(el, null, { renderer: 'canvas' })
+        this._iwmsHealthChart = c
+        this.charts.push(c)
+      }
+      const sorted = [...list].sort((a, b) => (a.healthScore != null ? a.healthScore : 100) - (b.healthScore != null ? b.healthScore : 100))
+      const cats = sorted.map(x => (x.materialCode || x.MaterialCode || x.materialName || x.MaterialName || '-').toString().slice(0, 14))
+      const scores = sorted.map(x => Number(x.healthScore != null ? x.healthScore : x.HealthScore != null ? x.HealthScore : 0))
+      c.setOption({
+        backgroundColor: 'transparent',
+        grid: { left: 56, right: 20, top: 16, bottom: 28 },
+        tooltip: {
+          trigger: 'axis',
+          backgroundColor: 'rgba(11,18,32,0.92)',
+          borderColor: THEME.line,
+          textStyle: { color: '#cfe4ff' },
+          formatter (p) {
+            const i = p[0].dataIndex
+            const row = sorted[i]
+            const hint = row.healthHint || row.HealthHint || ''
+            return `${p[0].name}<br/>健康分：${p[0].value}${hint ? '<br/>' + hint : ''}`
+          }
+        },
+        xAxis: {
+          type: 'value',
+          max: 100,
+          min: 0,
+          splitLine: { lineStyle: { color: 'rgba(255,255,255,0.06)' } },
+          axisLabel: { color: THEME.text, fontSize: 10 }
+        },
+        yAxis: {
+          type: 'category',
+          data: cats,
+          axisLine: { lineStyle: { color: THEME.textDim } },
+          axisLabel: { color: THEME.text, fontSize: 10 }
+        },
+        series: [{
+          type: 'bar',
+          barWidth: 10,
+          itemStyle: {
+            borderRadius: [0, 4, 4, 0],
+            color: (params) => {
+              const v = params.value
+              if (v < 40) return '#ff5c5c'
+              if (v < 65) return '#ffb020'
+              return '#3ecf8e'
+            }
+          },
+          data: scores
+        }]
+      })
+    },
+    materialRowKey (m) {
+      if (!m) return ''
+      const v = m.id != null ? m.id : (m.Id != null ? m.Id : '')
+      return v !== '' && v != null ? String(v) : ''
+    },
+    materialRowLabel (m) {
+      if (!m) return ''
+      const code = m.materialCode != null ? m.materialCode : m.MaterialCode
+      const name = m.materialName != null ? m.materialName : m.MaterialName
+      const c = (code || '').toString().trim()
+      const n = (name || '').toString().trim()
+      const nameShort = n.length > 28 ? n.slice(0, 28) + '…' : n
+      return c ? `${c} · ${nameShort || '—'}` : (nameShort || '—')
+    },
+    filterMaterialOption (input, option) {
+      const text = (option.componentOptions &&
+        option.componentOptions.children &&
+        option.componentOptions.children[0] &&
+        option.componentOptions.children[0].text) || ''
+      return text.toLowerCase().indexOf((input || '').toLowerCase()) >= 0
+    },
+    formatMlScore (v) {
+      if (v == null || v === '' || Number.isNaN(Number(v))) return '—'
+      return Number(v).toFixed(4)
+    },
+    formatRuleScore (v) {
+      if (v == null || v === '' || Number.isNaN(Number(v))) return '—'
+      const x = Number(v)
+      if (Math.abs(x - Math.round(x)) < 1e-6) return String(Math.round(x))
+      return x.toFixed(4)
+    },
+    async fetchMaterialsForMl () {
+      try {
+        const res = await wcsMaterialList()
+        if (res && res.success && Array.isArray(res.data)) {
+          this.materialList = res.data
+        }
+      } catch (e) {
+        /* 大屏不阻断 */
+      }
+    },
+    onMaterialForMlChange (val) {
+      if (val) {
+        this.fetchMlRecommend()
+      } else {
+        this.mlRecommendRows = []
+        this.mlRecommendError = ''
+      }
+    },
+    onMlTopNChange () {
+      if (this.selectedMaterialId) {
+        this.fetchMlRecommend()
+      }
+    },
+    async fetchMlRecommend () {
+      const id = this.selectedMaterialId
+      if (!id) return
+      this.mlRecommendLoading = true
+      this.mlRecommendError = ''
+      try {
+        const topN = Number(this.mlTopN) || 8
+        const candidatePool = Math.min(120, Math.max(48, topN * 8))
+        const res = await iwmsRecommendPutawayMl({
+          materialId: id,
+          topN,
+          candidatePool
+        })
+        if (res && res.success && Array.isArray(res.data)) {
+          this.mlRecommendRows = res.data
+        } else {
+          this.mlRecommendRows = []
+          this.mlRecommendError = (res && res.message) || '无数据'
+        }
+      } catch (e) {
+        this.mlRecommendRows = []
+        this.mlRecommendError =
+          (e.response && e.response.data && e.response.data.message) || e.message || '请求失败'
+      } finally {
+        this.mlRecommendLoading = false
+      }
+    },
+    async askNl () {
+      const q = (this.nlQuestion || '').trim()
+      if (!q) return
+      this.nlLoading = true
+      this.nlHint = ''
+      try {
+        const res = await iwmsNaturalLanguageQuery({ question: q })
+        if (res && res.success && res.data) {
+          const d = res.data
+          this.nlAnswer = (d.answer != null ? d.answer : d.Answer) || ''
+          const err = d.error != null ? d.error : d.Error
+          if (err) this.nlHint = String(err)
+        } else {
+          this.nlAnswer = ''
+          this.nlHint = '接口无数据'
+        }
+      } catch (e) {
+        this.nlAnswer = ''
+        this.nlHint = (e.response && e.response.data && e.response.data.message) || e.message || '请求失败'
+      } finally {
+        this.nlLoading = false
+      }
     },
     updateFlowChart () {
       const hourly = this.charts[0]
@@ -439,9 +767,9 @@ export default {
           endAngle: -20,
           min: 0,
           max: 100,
-          radius: '88%',
-          center: ['50%', '58%'],
-          detail: { formatter: '{value}%', color: '#e8f4ff', fontSize: 28, offsetCenter: [0, '24%'] },
+          radius: '76%',
+          center: ['50%', '54%'],
+          detail: { formatter: '{value}%', color: '#e8f4ff', fontSize: 24, offsetCenter: [0, '18%'] },
           data: [{ value: 0 }]
         }]
       })
@@ -543,24 +871,24 @@ export default {
           min: 0,
           max: 100,
           splitNumber: 10,
-          radius: '88%',
-          center: ['50%', '58%'],
+          radius: '76%',
+          center: ['50%', '54%'],
           axisLine: {
             lineStyle: {
-              width: 14,
+              width: 12,
               color: [[0.6, '#3ecf8e'], [0.85, '#00d4ff'], [1, '#ff5c5c']]
             }
           },
-          pointer: { length: '68%', width: 5, itemStyle: { color: '#e8f4ff' } },
-          axisTick: { distance: -14, length: 6, lineStyle: { color: THEME.textDim } },
-          splitLine: { distance: -18, length: 16, lineStyle: { color: THEME.textDim } },
-          axisLabel: { color: THEME.text, distance: 22, fontSize: 11 },
+          pointer: { length: '62%', width: 5, itemStyle: { color: '#e8f4ff' } },
+          axisTick: { distance: -12, length: 5, lineStyle: { color: THEME.textDim } },
+          splitLine: { distance: -16, length: 14, lineStyle: { color: THEME.textDim } },
+          axisLabel: { color: THEME.text, distance: 18, fontSize: 10 },
           detail: {
             valueAnimation: true,
             formatter: '{value}%',
             color: '#e8f4ff',
-            fontSize: 28,
-            offsetCenter: [0, '24%']
+            fontSize: 24,
+            offsetCenter: [0, '18%']
           },
           data: [{ value: Math.min(100, Math.max(0, occ)) }]
         }]
@@ -671,6 +999,8 @@ export default {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .bs-header {
@@ -739,7 +1069,8 @@ export default {
 }
 
 .bs-fs-btn,
-.bs-back-btn {
+.bs-back-btn,
+.bs-toggle-iwms-btn {
   border-color: rgba(0, 212, 255, 0.45) !important;
   color: #b8d4f0 !important;
 }
@@ -805,10 +1136,9 @@ export default {
   display: grid;
   grid-template-columns: 0.88fr 1.72fr 0.74fr;
   gap: 14px;
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 0;
-  height: 640px;
-  max-height: 70vh;
+  overflow: hidden;
 }
 
 .bs-main__left {
@@ -819,13 +1149,14 @@ export default {
 }
 
 .bs-main__left .bs-panel--chart {
-  flex: 1.2;
+  flex: 1.05;
   min-height: 0;
 }
 
 .bs-main__left .bs-panel--gauge {
-  flex: 0.88;
+  flex: 0.95;
   min-height: 0;
+  overflow: hidden;
 }
 
 .bs-panel--visual {
@@ -889,7 +1220,7 @@ export default {
 
 .bs-visual-tabs ::v-deep .ant-tabs-tabpane-active {
   flex: 1;
-  min-height: 440px;
+  min-height: 0;
   overflow: hidden;
   display: flex !important;
   flex-direction: column;
@@ -898,7 +1229,7 @@ export default {
 
 .bs-tab-pane-inner {
   height: 100%;
-  min-height: 480px;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   padding: 8px 10px 10px;
@@ -944,7 +1275,9 @@ export default {
   display: grid;
   grid-template-columns: 1.4fr 0.6fr;
   gap: 14px;
-  height: 220px;
+  flex: 0 0 auto;
+  height: 184px;
+  min-height: 0;
 }
 
 .bs-panel {
@@ -995,14 +1328,16 @@ export default {
 }
 
 .bs-chart--gauge {
-  min-height: 200px;
+  flex: 1;
+  min-height: 120px;
 }
 
 .bs-gauge-legend {
   display: flex;
   justify-content: center;
   gap: 28px;
-  padding: 0 12px 12px;
+  flex-shrink: 0;
+  padding: 0 12px 8px;
   font-size: 12px;
   color: #8da4bf;
   .dot {
@@ -1064,5 +1399,171 @@ export default {
 .bs-chart--zone,
 .bs-chart--device {
   min-height: 0;
+}
+
+.bs-iwms {
+  display: grid;
+  grid-template-columns: 1fr 1.05fr 0.95fr;
+  gap: 14px;
+  flex: 0 0 auto;
+  min-height: 220px;
+  max-height: 260px;
+}
+
+.bs-panel--iwms-ml {
+  min-height: 0;
+}
+
+.bs-ml-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding-bottom: 8px;
+}
+
+.bs-ml-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 6px;
+}
+
+.bs-ml-select {
+  flex: 1;
+  min-width: 200px;
+}
+
+.bs-ml-select ::v-deep .ant-select-selection {
+  background: rgba(0, 0, 0, 0.25);
+  border-color: rgba(0, 212, 255, 0.35) !important;
+  color: #e8f4ff;
+}
+
+.bs-ml-select ::v-deep .ant-select-selection__placeholder {
+  color: #6b7c99;
+}
+
+.bs-ml-topn {
+  width: 100px;
+}
+
+.bs-ml-topn ::v-deep .ant-select-selection {
+  background: rgba(0, 0, 0, 0.25);
+  border-color: rgba(0, 212, 255, 0.35) !important;
+  color: #e8f4ff;
+}
+
+.bs-ml-btn {
+  border-color: rgba(0, 212, 255, 0.45) !important;
+  color: #b8d4f0 !important;
+}
+
+.bs-ml-hint {
+  font-size: 11px;
+  color: #5c6f89;
+  line-height: 1.4;
+  padding: 0 12px 6px;
+}
+
+.bs-ml-err {
+  font-size: 12px;
+  color: #ff8a8a;
+  padding: 0 12px 6px;
+}
+
+.bs-ml-table-wrap {
+  flex: 1;
+  min-height: 140px;
+  overflow: auto;
+  padding: 0 10px 8px;
+}
+
+.bs-ml-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  color: #c5d6eb;
+}
+
+.bs-ml-table th,
+.bs-ml-table td {
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.bs-ml-table th {
+  color: #7a8cac;
+  font-weight: 600;
+  position: sticky;
+  top: 0;
+  background: rgba(16, 26, 48, 0.95);
+}
+
+.bs-ml-table .mono {
+  font-family: Consolas, 'Roboto Mono', monospace;
+  color: #00d4ff;
+}
+
+.bs-ml-table .num {
+  font-variant-numeric: tabular-nums;
+  color: #3ecf8e;
+}
+
+.bs-ml-table .reason {
+  color: #8da4bf;
+  max-width: 200px;
+  word-break: break-word;
+}
+
+.bs-ml-empty {
+  margin: 16px 0;
+  color: #6b7c99;
+}
+
+.bs-chart--iwms {
+  min-height: 200px;
+}
+
+.bs-nl-box {
+  padding: 12px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+
+.bs-nl-box ::v-deep .ant-input-search {
+  max-width: 100%;
+}
+
+.bs-nl-answer {
+  flex: 1;
+  min-height: 120px;
+  overflow: auto;
+  padding: 10px 12px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(0, 212, 255, 0.15);
+}
+
+.bs-nl-text {
+  font-size: 14px;
+  line-height: 1.55;
+  color: #e8f4ff;
+  white-space: pre-wrap;
+}
+
+.bs-nl-hint {
+  font-size: 13px;
+  color: #ffb020;
+  line-height: 1.5;
+}
+
+.bs-nl-hint.muted {
+  color: #6b7c99;
 }
 </style>

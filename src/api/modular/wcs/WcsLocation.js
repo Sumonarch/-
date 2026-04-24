@@ -67,6 +67,17 @@ export function wcsLocationDelete (parameter) {
 }
 
 /**
+ * 批量修改库位状态 { ids: [], status: '空闲' }
+ */
+export function wcsLocationBatchUpdateStatus (parameter) {
+  return axios({
+    url: '/wcsLocation/BatchUpdateStatus',
+    method: 'post',
+    data: parameter
+  })
+}
+
+/**
  * 导入
  */
 export function wcsLocationImport (parameter) {

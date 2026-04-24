@@ -64,7 +64,7 @@ export default {
   computed: {
     modalTitle () {
       const label = this.materialLabel || '—'
-      return `物料库存流水 — ${label}`
+      return `库存流水 — ${label}`
     }
   },
 

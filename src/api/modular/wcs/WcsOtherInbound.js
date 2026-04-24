@@ -124,6 +124,15 @@ export function wcsOtherInboundGetById (parameter) {
   })
 }
 
+/** 按入库单号拉取主单及明细 */
+export function wcsOtherInboundGetByOrderNo (parameter) {
+  return axios({
+    url: '/wcsOtherInbound/GetByOrderNo',
+    method: 'get',
+    params: parameter
+  })
+}
+
 /**
  * 审核
  */
@@ -141,6 +150,17 @@ export function wcsOtherInboundAudit (parameter) {
 export function wcsOtherInboundUnAudit (parameter) {
   return axios({
     url: '/wcsOtherInbound/UnAudit',
+    method: 'post',
+    data: parameter
+  })
+}
+
+/**
+ * 批量审核（Body: [ { id }, ... ]）
+ */
+export function wcsOtherInboundBatchAudit (parameter) {
+  return axios({
+    url: '/wcsOtherInbound/BatchAudit',
     method: 'post',
     data: parameter
   })

@@ -26,7 +26,7 @@
         </a-form>
       </div>
     </x-card>
-    <a-card :bordered="false" title="物料库存流水">
+    <a-card :bordered="false" title="库存流水">
       <s-table
         ref="table"
         :columns="columns"
