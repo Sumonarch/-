@@ -115,7 +115,7 @@ const vueConfig = {
     proxy: {
       '/api': {
         //target: process.env.VUE_APP_API_BASE_URL, 
-        target: 'http://localhost:7997/api',
+        target: 'http://localhost:5216/api',
         ws: false,
         changeOrigin: true,
         pathRewrite: {

@@ -195,8 +195,13 @@
               <a-form-item
                 :labelCol="labelCol"
                 :wrapperCol="wrapperCol"
-                label="图标"
               >
+                <span slot="label">
+                  <a-tooltip title="仅顶层目录或一级菜单显示图标；挂在目录下的子菜单侧栏不展示图标，建议留空">
+                    <a-icon type="question-circle-o" />
+                  </a-tooltip>&nbsp;
+                  图标
+                </span>
                 <a-input placeholder="请选择图标" disabled="disabled" v-decorator="['icon']" >
                   <a-icon slot="addonAfter" @click="openIconSele()" type="setting" />
                 </a-input>

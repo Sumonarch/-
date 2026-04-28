@@ -1,5 +1,12 @@
 <template>
   <div>
+    <a-alert
+      type="info"
+      style="margin-bottom: 12px"
+      show-icon
+      message="标准出库（无播种墙聚合）"
+      description="单列订单：请先「审核」确认需求与扣账；再勾选「生成波次」仅增加波次编组（出库单不消失，波次为另一套作业单、见「出库波次」）。用于立库到货后按订单/门店/客户分拣到格口；分拣完成再打包发货。走播种墙全程建单请用「播种墙出库单」。"
+    />
     <x-card >
       <div slot="content" class="table-page-search-wrapper">
         <a-form layout="inline">
@@ -34,9 +41,15 @@
         </a-form>
       </div>
     </x-card>
-    <a-card :bordered="false">
-      <s-table ref="table" :columns="columns" :data="loadData" :alert="options.alert" :rowKey="(record) => record.id"
+    <a-card :bordered="false" class="wcs-other-outbound-list">
+      <s-table
+        ref="table"
+        :columns="columns"
+        :data="loadData"
+        :alert="options.alert"
+        :rowKey="(record) => record.id"
         :rowSelection="options.rowSelection"
+        :scroll="{ x: 1980 }"
         :pagination="{
           pageSizeOptions: ['10', '20', '50', '100', '200', '500'], 
           showSizeChanger: true, 
@@ -63,6 +76,16 @@
             :disabled="selectedRowKeys.length === 0">
             选择导出
           </a-button>
+          <a-button
+            icon="apartment"
+            type="primary"
+            style="margin-left: 10px"
+            :disabled="selectedRowKeys.length === 0 || !createWaveEligible"
+            :loading="createWaveLoading"
+            @click="handleCreateWave"
+          >
+            生成波次
+          </a-button>
           <a-button style="margin-left: 10px" type="danger" :disabled="selectedRowKeys.length < 1"
              @click="batchDelete">
             <a-icon type="delete" />批量删除
@@ -78,7 +101,7 @@
                 <a @click="$refs.editForm.edit(record)">编辑</a>
               </a-menu-item>
               <a-menu-item v-if="!isAudited(record.status) && !isShipped(record.status) && !isCompleted(record.status)">
-                <a-popconfirm placement="topRight" title="确认审核？将扣减库存并入队堆垛出库（立库为整箱下架）。若某明细出库量小于该库位原库存，拣货后请在明细抽屉中对立库行点「送回原库位」。" @confirm="() => audit(record)">
+                <a-popconfirm placement="topRight" title="确认审核？将扣减库存并入队堆垛出库（立库为整箱下架）。" @confirm="() => audit(record)">
                   <a>审核</a>
                 </a-popconfirm>
               </a-menu-item>
@@ -108,11 +131,11 @@
             </a-menu>
           </a-dropdown>
         </span>
-        <span slot="status" slot-scope="text, record">
+        <span slot="status" slot-scope="text, record" class="wcs-other-outbound-status-cell">
           <a-tag :color="getStatusColor(text)">{{ text && text !== '0' ? text : '待审核' }}</a-tag>
           <template v-if="hasStackerDispatchError(record)">
             <a-tooltip :title="record.stackerDispatchError">
-              <a-tag color="orange" style="margin-left: 4px">堆垛异常</a-tag>
+              <a-tag color="orange">堆垛异常</a-tag>
             </a-tooltip>
             <a-popconfirm
               v-if="showRedispatchStacker(record)"
@@ -187,7 +210,7 @@
             show-icon
             class="wcs-other-outbound-detail-alert"
             message="立库出库流程"
-            description="审核后堆垛按库位下发出库（整箱到出库口）→ 现场按单据拣货 → 部分出库时余量请点「余量回库」（默认按入库策略自动分配新货位）；若必须回到原格口再点「送回原库位」。物料档案可维护标准箱规以便整箱倍数提示。"
+            description="审核后堆垛按库位下发出库（整箱到出库口）→ 现场按单据拣货。物料档案可维护标准箱规以便整箱倍数提示。"
           />
           <a-descriptions title="出库单信息" bordered :column="2" size="small" class="wcs-other-outbound-detail-desc">
             <a-descriptions-item label="出库单号">{{ currentRecord.orderCode }}</a-descriptions-item>
@@ -257,14 +280,11 @@
             <span slot="quantity" slot-scope="text">{{ text }}</span>
             <span slot="detailReturnSlot" slot-scope="text, row">
               <template v-if="isAudited(currentRecord.status) && row.allowReturnRemainder && row.isStackerMappedLocation">
-                <template v-if="!row.returnToOriginalSlotAt">
-                  <a-button type="primary" size="small" @click="dispatchReturnRemainder(row, {})">余量回库</a-button>
-                  <a-button type="link" size="small" style="margin-left: 6px" @click="dispatchReturnRemainder(row, { preferOriginalSlot: true })">送回原库位</a-button>
-                </template>
-                <span v-else style="color: #52c41a;">
+                <span v-if="row.returnToOriginalSlotAt" style="color: #52c41a;">
                   已回库 {{ formatReturnSlotTime(row.returnToOriginalSlotAt) }}
                   <template v-if="row.returnRemainderLocationCode"> → {{ row.returnRemainderLocationCode }}</template>
                 </span>
+                <span v-else style="color: #999;">—</span>
               </template>
               <span v-else-if="row.allowReturnRemainder" style="color: #999;">非立库</span>
               <span v-else style="color: #999;">—</span>
@@ -279,7 +299,7 @@
 
 <script>
   import { STable, XCard, XDown } from '@/components'
-  import { wcsOtherOutboundPage, wcsOtherOutboundDelete, wcsOtherOutboundExport, wcsOtherOutboundExportSelected, wcsOtherOutboundAudit, wcsOtherOutboundUnAudit, wcsOtherOutboundGetById, wcsOtherOutboundDispatchReturnToSlot, wcsOtherOutboundRedispatchStackerTasks, wcsOtherOutboundConfirmShipment, wcsOtherOutboundCompleteOutbound } from '@/api/modular/wcs/WcsOtherOutbound'
+  import { wcsOtherOutboundPage, wcsOtherOutboundDelete, wcsOtherOutboundExport, wcsOtherOutboundExportSelected, wcsOtherOutboundAudit, wcsOtherOutboundUnAudit, wcsOtherOutboundGetById, wcsOtherOutboundRedispatchStackerTasks, wcsOtherOutboundConfirmShipment, wcsOtherOutboundCompleteOutbound, wcsOtherOutboundCreateWave } from '@/api/modular/wcs/WcsOtherOutbound'
   import importForm from './importForm'
   import editForm from './editForm'
 
@@ -297,16 +317,28 @@
         hasSearched: false,
         queryParam: {},
         confirmLoading: false,
+        createWaveLoading: false,
         columns: [
           {
             title: '出库单号',
             dataIndex: 'orderCode',
+            width: 200,
+            className: 'wcs-other-outbound-td-order',
             scopedSlots: { customRender: 'orderCodeLink' }
           },
           {
             title: '单据状态',
             dataIndex: 'status',
+            width: 268,
+            className: 'wcs-other-outbound-td-status',
             scopedSlots: { customRender: 'status' }
+          },
+          {
+            title: '播种波次',
+            dataIndex: 'waveCode',
+            width: 160,
+            ellipsis: true,
+            customRender: (text) => (text && String(text).trim() ? text : '—')
           },
           {
             title: '出库类型',
@@ -426,7 +458,7 @@
     },
 
     computed: {
-      /** 与「其它入库」详情明细表一致；出库单在存在部分出库时再追加「送回原库位」列 */
+      /** 与「其它入库」详情明细表一致；已审核且存在可回库语义时再追加操作列（只读状态，不含下发按钮） */
       showDetailReturnColumn () {
         if (!this.currentRecord || !this.isAudited(this.currentRecord.status)) return false
         return (this.currentRecord.details || []).some((row) => row.allowReturnRemainder)
@@ -502,10 +534,20 @@
       /** 列宽合计，略大于各列 width 之和，保证横向滚动留白 */
       detailTableScrollX () {
         return this.showDetailReturnColumn ? 1600 : 1360
+      },
+      /** 已审核时可生成波次（仅写波次关联，不把本单从出库单移走） */
+      createWaveEligible () {
+        const rows = this.selectedRows || []
+        if (!rows.length) return false
+        return rows.every((r) => this.isAudited(r.status))
       }
     },
 
     methods: {
+      isPendingOutbound (record) {
+        const s = record && record.status
+        return s === '待处理' || s === '0'
+      },
       isAudited (status) {
         return status === '已审核' || status === '1'
       },
@@ -566,30 +608,6 @@
         }
       },
 
-      async dispatchReturnRemainder (row, opts = {}) {
-        if (!row || !row.id) return
-        this.detailLoading = true
-        try {
-          const res = await wcsOtherOutboundDispatchReturnToSlot({ id: row.id, ...opts })
-          if (res.success) {
-            this.$message.success(res.message || '已下发余量回库任务')
-            if (this.currentRecord && this.currentRecord.id) {
-              const r = await wcsOtherOutboundGetById({ id: this.currentRecord.id })
-              if (r.success && r.data) {
-                const d = r.data
-                this.currentRecord = { ...d, orderCode: d.orderNo || d.orderCode, details: d.details || [] }
-              }
-            }
-          } else {
-            this.$message.error(res.message || '下发失败')
-          }
-        } catch (e) {
-          this.$message.error((e && e.message) || '下发失败')
-        } finally {
-          this.detailLoading = false
-        }
-      },
-
       handleImport() {
         this.$refs.importForm.show()
       },
@@ -636,6 +654,47 @@
           return { 'id': d }
         })
         this.wcsOtherOutboundDelete(paramIds)
+      },
+
+      handleCreateWave () {
+        if (!this.selectedRowKeys.length) {
+          this.$message.warning('请先勾选待处理的出库单')
+          return
+        }
+        if (!this.createWaveEligible) {
+          this.$message.warning('仅「已审核」状态的出库单可生成播种波次（须先审核再走分拣编组）。')
+          return
+        }
+        const that = this
+        this.$confirm({
+          title: '生成播种出库波次',
+          content: `将为选中的 ${this.selectedRowKeys.length} 张已审核出库单生成同一波次号，并登记波次主数据；出库单仍保留在本列表，可在「出库波次」查看波次作业。是否继续？`,
+          okText: '确定',
+          cancelText: '取消',
+          onOk () {
+            return that.submitCreateWave()
+          }
+        })
+      },
+
+      async submitCreateWave () {
+        this.createWaveLoading = true
+        try {
+          const res = await wcsOtherOutboundCreateWave({
+            outboundOrderIds: this.selectedRowKeys
+          })
+          if (res.success && res.data) {
+            const w = res.data.waveCode || res.data.WaveCode || ''
+            this.$message.success((res.message || '已生成波次') + (w ? ` 波次号：${w}` : ''))
+            this.$refs.table.clearRefreshSelected()
+          } else {
+            this.$message.error(res.message || '生成波次失败')
+          }
+        } catch (e) {
+          this.$message.error((e && e.message) || '生成波次失败')
+        } finally {
+          this.createWaveLoading = false
+        }
       },
 
       wcsOtherOutboundDelete(param) {
@@ -770,7 +829,37 @@
   }
 
   .stacker-redispatch-link {
-    margin-left: 8px;
+    margin-left: 0;
+  }
+
+  .wcs-other-outbound-list {
+    .ant-table-thead > tr > th {
+      white-space: nowrap;
+    }
+    .wcs-other-outbound-td-order {
+      white-space: nowrap;
+      max-width: 200px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      a {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+    .wcs-other-outbound-td-status {
+      vertical-align: middle;
+    }
+    .wcs-other-outbound-status-cell {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 8px;
+      line-height: 1.5;
+      white-space: normal;
+      word-break: keep-all;
+    }
   }
 
   .wcs-other-outbound-detail-drawer {

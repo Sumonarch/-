@@ -65,13 +65,13 @@ export default {
       typeof (icon) === 'object' ? props.component = icon : props.type = icon
       return h(Icon, { props: { ...props } })
     },
-    renderMenuItem: function (h, menu, pIndex, index) {
+    renderMenuItem: function (h, menu, pIndex, index, underSubmenu) {
       const target = menu.meta.target || null
+      const linkChildren = underSubmenu
+        ? [h('span', [menu.meta.title])]
+        : [this.renderIcon(h, menu.meta.icon), h('span', [menu.meta.title])]
       return h(Item, { key: menu.path ? menu.path : 'item_' + pIndex + '_' + index }, [
-        h('router-link', { attrs: { to: { name: menu.name }, target: target } }, [
-          this.renderIcon(h, menu.meta.icon),
-          h('span', [menu.meta.title])
-        ])
+        h('router-link', { attrs: { to: { name: menu.name }, target: target } }, linkChildren)
       ])
     },
     renderSubMenu: function (h, menu, pIndex, index) {
@@ -79,19 +79,18 @@ export default {
       const subItem = [h('span', { slot: 'title' }, [this.renderIcon(h, menu.meta.icon), h('span', [menu.meta.title])])]
       const itemArr = []
       const pIndex_ = pIndex + '_' + index
-      console.log('menu', menu)
       if (!menu.hideChildrenInMenu) {
         menu.children.forEach(function (item, i) {
-          itemArr.push(this2_.renderItem(h, item, pIndex_, i))
+          itemArr.push(this2_.renderItem(h, item, pIndex_, i, true))
         })
       }
       return h(SubMenu, { key: menu.path ? menu.path : 'submenu_' + pIndex + '_' + index }, subItem.concat(itemArr))
     },
-    renderItem: function (h, menu, pIndex, index) {
+    renderItem: function (h, menu, pIndex, index, underSubmenu) {
       if (!menu.hidden) {
         return menu.children && !menu.hideChildrenInMenu
           ? this.renderSubMenu(h, menu, pIndex, index)
-          : this.renderMenuItem(h, menu, pIndex, index)
+          : this.renderMenuItem(h, menu, pIndex, index, !!underSubmenu)
       }
     },
     renderMenu: function (h, menuTree) {
@@ -99,7 +98,7 @@ export default {
       const menuArr = []
       menuTree.forEach(function (menu, i) {
         if (!menu.hidden) {
-          menuArr.push(this2_.renderItem(h, menu, '0', i))
+          menuArr.push(this2_.renderItem(h, menu, '0', i, false))
         }
       })
       return menuArr

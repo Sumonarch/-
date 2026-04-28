@@ -200,6 +200,15 @@ export function wcsSowingWallOutboundCreateWave (parameter) {
   })
 }
 
+/** 按每波单据数上限将勾选拆成多个波次（每段独立波次号） */
+export function wcsSowingWallOutboundBatchCreateWaves (parameter) {
+  return axios({
+    url: '/wcsSowingWallOutbound/BatchCreateWaves',
+    method: 'post',
+    data: parameter
+  })
+}
+
 /** 将待处理且无波次的出库单加入已有波次 */
 export function wcsSowingWallOutboundAddToWave (parameter) {
   return axios({
@@ -242,5 +251,41 @@ export function wcsSowingWallOutboundDeleteWave (parameter) {
     url: '/wcsSowingWallOutbound/DeleteWave',
     method: 'post',
     data: parameter
+  })
+}
+
+/** 登记汇总拣货单已打印 */
+export function wcsSowingWallOutboundRecordPickingListPrinted (parameter) {
+  return axios({
+    url: '/wcsSowingWallOutbound/RecordPickingListPrinted',
+    method: 'post',
+    data: parameter
+  })
+}
+
+/** 确认波次总拣完成（班前后交接） */
+export function wcsSowingWallOutboundConfirmWavePickingCompleted (parameter) {
+  return axios({
+    url: '/wcsSowingWallOutbound/ConfirmWavePickingCompleted',
+    method: 'post',
+    data: parameter
+  })
+}
+
+/** 波次运作详情：出库单 + 汇总拣货 */
+export function wcsSowingWallOutboundWaveOperationalDetail (parameter) {
+  return axios({
+    url: '/wcsSowingWallOutbound/WaveOperationalDetail',
+    method: 'get',
+    params: parameter
+  })
+}
+
+/** 自动组波建议 */
+export function wcsSowingWallOutboundAutoWaveSuggestions (parameter) {
+  return axios({
+    url: '/wcsSowingWallOutbound/AutoWaveSuggestions',
+    method: 'post',
+    data: parameter || {}
   })
 }

@@ -94,13 +94,13 @@ export default {
     },
 
     // render
-    renderItem (menu) {
+    renderItem (menu, underSubmenu = false) {
       if (!menu.hidden) {
-        return menu.children && !menu.hideChildrenInMenu ? this.renderSubMenu(menu) : this.renderMenuItem(menu)
+        return menu.children && !menu.hideChildrenInMenu ? this.renderSubMenu(menu) : this.renderMenuItem(menu, underSubmenu)
       }
       return null
     },
-    renderMenuItem (menu) {
+    renderMenuItem (menu, underSubmenu = false) {
       const target = menu.meta.target || null
       const CustomTag = target && 'a' || 'router-link'
       const props = { to: { name: menu.name } }
@@ -118,7 +118,7 @@ export default {
       return (
         <Menu.Item {...{ key: menu.path }}>
           <CustomTag {...{ props, attrs }}>
-            {this.renderIcon(menu.meta.icon)}
+            {underSubmenu ? null : this.renderIcon(menu.meta.icon)}
             <span>{menu.meta.title}</span>
           </CustomTag>
         </Menu.Item>
@@ -127,7 +127,7 @@ export default {
     renderSubMenu (menu) {
       const itemArr = []
       if (!menu.hideChildrenInMenu) {
-        menu.children.forEach(item => itemArr.push(this.renderItem(item)))
+        menu.children.forEach(item => itemArr.push(this.renderItem(item, true)))
       }
       return (
         <Menu.SubMenu {...{ key: menu.path }}>

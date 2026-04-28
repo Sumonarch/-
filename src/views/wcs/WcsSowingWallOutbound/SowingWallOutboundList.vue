@@ -1,5 +1,12 @@
 <template>
   <div>
+    <a-alert
+      type="info"
+      style="margin-bottom: 12px"
+      show-icon
+      message="播种墙出库（多单合并路径）"
+      description="流程建议：建单 →「审核」锁定需求与库存 →「生成波次」编组（波次仅负责分拣/分货到格口，不改变审核结果）→ 立库/总拣物料到边线 →「开始播种」按格口分流 → 分拣完成后打包发货。标准直拣单列请用「出库单」菜单。"
+    />
     <x-card >
       <div slot="content" class="table-page-search-wrapper">
         <a-form layout="inline">
@@ -81,6 +88,17 @@
           >
             生成波次并打印拣货单
           </a-button>
+          <a-button
+            type="primary"
+            ghost
+            icon="apartment"
+            style="margin-left: 10px"
+            :disabled="selectedRowKeys.length === 0"
+            title="按每波出库单上限拆成多个波次，每波一个新波次号"
+            @click="openBatchCreateWavesModal"
+          >
+            批量拆分生成波次
+          </a-button>
           <a-button type="default" icon="printer" style="margin-left: 10px" @click="openPickingPrintModal">
             按波次打印拣货单
           </a-button>
@@ -120,7 +138,7 @@
                 <a @click="openSowing(record)">播种作业</a>
               </a-menu-item>
               <a-menu-item v-if="showAudit(record)">
-                <a-popconfirm placement="topRight" title="确认审核出库？将按明细从立体库库位扣减库存。" @confirm="() => audit(record)">
+                <a-popconfirm placement="topRight" title="确认审核？将按明细从播种区库位扣减库存（可先审核，再生成波次用于分拣编组）。" @confirm="() => audit(record)">
                   <a>审核</a>
                 </a-popconfirm>
               </a-menu-item>
@@ -168,6 +186,34 @@
         <a-input v-model="pickingWaveInput" placeholder="请输入波次号，如 BZW20260410120000123" />
       </a-modal>
       <a-modal
+        title="批量拆分生成波次"
+        :visible="batchCreateWavesModalVisible"
+        okText="确定生成"
+        cancelText="取消"
+        :confirmLoading="batchCreateWavesSubmitting"
+        @ok="submitBatchCreateWaves"
+        @cancel="closeBatchCreateWavesModal"
+      >
+        <p style="margin-bottom: 8px; color: rgba(0,0,0,.65);">
+          将把 {{ batchCreateWavesPendingCount }} 张「已审核」且尚未分波次的出库单，按先后顺序每
+          <strong>{{ batchMaxOrdersPerWave }}</strong> 张拆成一个波次；共约
+          {{ batchCreateWavesEstimatedWaves }} 个波次。其余勾选（非已审核或已有波次）已忽略。
+        </p>
+        <a-form layout="vertical">
+          <a-form-item label="每波波次出库单上限（含本数上限 1～200，默认 40）">
+            <a-input-number
+              v-model="batchMaxOrdersPerWave"
+              :min="1"
+              :max="200"
+              style="width: 100%"
+            />
+          </a-form-item>
+        </a-form>
+        <p style="font-size: 12px; color: rgba(0,0,0,.45);">
+          成功后仅自动打开第一份汇总拣货单打印；其余波次请到「按波次打印拣货单」或「出库波次」页处理。
+        </p>
+      </a-modal>
+      <a-modal
         title="加入已有波次"
         :visible="addToWaveModalVisible"
         okText="确定"
@@ -177,7 +223,7 @@
         @cancel="closeAddToWaveModal"
       >
         <p style="margin-bottom: 8px; color: rgba(0,0,0,.65);">
-          将把 {{ addToWaveTargetIds.length }} 张「待处理」且未分波次的出库单并入下方波次（波次须已在系统中存在）。
+          将把 {{ addToWaveTargetIds.length }} 张「已审核」且未分波次的出库单并入下方波次（波次须已在系统中存在）。
         </p>
         <a-input v-model="addToWaveCodeInput" placeholder="请输入已有波次号，如 BZW20260410120000123" />
       </a-modal>
@@ -225,7 +271,7 @@
               <a-descriptions-item label="制单时间（最早）">{{ wavePickingDetail.createdText }}</a-descriptions-item>
               <a-descriptions-item label="包含出库单">{{ wavePickingDetail.ordersText }}</a-descriptions-item>
             </a-descriptions>
-            <a-divider>按物料·库位汇总</a-divider>
+            <a-divider>按物料·容器·库位汇总</a-divider>
             <a-table
               :columns="wavePickingColumns"
               :data-source="wavePickingDetail.lines"
@@ -234,7 +280,7 @@
               size="small"
             />
             <p style="margin-top:12px;color:rgba(0,0,0,.45);font-size:12px">
-              说明：数量为同一波次内按「物料 + 立体库拣货库位」合并后的汇总，用于总拣。
+              说明：数量为同一波次内按「物料 + 立体库拣货库位 + 容器/托盘」合并后的汇总，用于按容器总拣。
             </p>
           </template>
         </a-spin>
@@ -245,7 +291,7 @@
 
 <script>
   import { STable, XCard, XDown } from '@/components'
-  import { wcsSowingWallOutboundPage, wcsSowingWallOutboundDelete, wcsSowingWallOutboundExport, wcsSowingWallOutboundExportSelected, wcsSowingWallOutboundEdit, wcsSowingWallOutboundAudit, wcsSowingWallOutboundUnAudit, wcsSowingWallOutboundCreateWave, wcsSowingWallOutboundPickingListByWave, wcsSowingWallOutboundCompleteOutbound, wcsSowingWallOutboundAddToWave, wcsSowingWallOutboundRemoveFromWave } from '@/api/modular/wcs/WcsSowingWallOutbound'
+  import { wcsSowingWallOutboundPage, wcsSowingWallOutboundDelete, wcsSowingWallOutboundExport, wcsSowingWallOutboundExportSelected, wcsSowingWallOutboundEdit, wcsSowingWallOutboundAudit, wcsSowingWallOutboundUnAudit, wcsSowingWallOutboundCreateWave, wcsSowingWallOutboundBatchCreateWaves, wcsSowingWallOutboundPickingListByWave, wcsSowingWallOutboundCompleteOutbound, wcsSowingWallOutboundAddToWave, wcsSowingWallOutboundRemoveFromWave, wcsSowingWallOutboundRecordPickingListPrinted } from '@/api/modular/wcs/WcsSowingWallOutbound'
   import moment from 'moment'
   import importForm from './importForm'
   import editForm from './editForm'
@@ -268,6 +314,11 @@
         queryParam: {},
         pickingModalVisible: false,
         pickingWaveInput: '',
+        batchCreateWavesModalVisible: false,
+        batchMaxOrdersPerWave: 40,
+        batchCreateWavesEligibleIds: [],
+        batchCreateWavesPendingCount: 0,
+        batchCreateWavesSubmitting: false,
         addToWaveModalVisible: false,
         addToWaveCodeInput: '',
         addToWaveTargetIds: [],
@@ -384,6 +435,7 @@
           { title: '物料编码', dataIndex: 'materialCode', width: 110 },
           { title: '物料名称', dataIndex: 'materialName', ellipsis: true },
           { title: '规格', dataIndex: 'specification', width: 100 },
+          { title: '容器/托盘', dataIndex: 'pickPalletCode', width: 120, ellipsis: true },
           { title: '库位编码', dataIndex: 'locationCode', width: 110 },
           { title: '库位名称', dataIndex: 'locationName', ellipsis: true },
           { title: '拣货数量', dataIndex: 'quantity', width: 90 },
@@ -434,6 +486,14 @@
         ]
       }
     },
+    computed: {
+      batchCreateWavesEstimatedWaves () {
+        const n = this.batchCreateWavesPendingCount || 0
+        const cap = Math.min(200, Math.max(1, Number(this.batchMaxOrdersPerWave) || 40))
+        if (n <= 0) return 0
+        return Math.ceil(n / cap)
+      }
+    },
     methods: {
       statusLabel (text) {
         if (text === '1' || text === '已审核') return '已审核'
@@ -481,11 +541,18 @@
         const w = record.waveCode
         return !!(w && String(w).trim())
       },
+      isAuditedOutbound (record) {
+        const s = record && record.status
+        return s === '已审核' || s === '1'
+      },
       showAddToWave (record) {
-        return this.isPendingOutbound(record) && !this.hasWaveCode(record)
+        return this.isAuditedOutbound(record) && !this.hasWaveCode(record)
       },
       showRemoveFromWave (record) {
-        return this.isPendingOutbound(record) && this.hasWaveCode(record)
+        const s = record.status
+        if (!this.hasWaveCode(record)) return false
+        if (s === '播种中' || s === '播种完成' || s === '已出库') return false
+        return true
       },
       openAddToWaveModal (record) {
         let ids = []
@@ -504,12 +571,12 @@
           return
         }
         const bad = rows.filter((r) => {
-          if (!this.isPendingOutbound(r)) return true
+          if (!this.isAuditedOutbound(r)) return true
           if (this.hasWaveCode(r)) return true
           return false
         })
         if (bad.length) {
-          this.$message.warning('仅「待处理」且尚未分波次的单据可加入已有波次')
+          this.$message.warning('仅「已审核」且尚未分波次的单据可加入已有波次')
           return
         }
         this.addToWaveTargetIds = ids
@@ -577,7 +644,7 @@
         }
         const bad = rows.filter((r) => !this.showRemoveFromWave(r))
         if (bad.length) {
-          this.$message.warning('仅「待处理」且已分波次的单据可移出波次')
+          this.$message.warning('仅已分波且尚未开始播种的单据可移出波次')
           return
         }
         this.$confirm({
@@ -636,6 +703,11 @@
             materialCode: line.materialCode != null ? line.materialCode : line.MaterialCode,
             materialName: line.materialName != null ? line.materialName : line.MaterialName,
             specification: line.specification != null ? line.specification : line.Specification,
+            pickPalletCode: (() => {
+              const pc = line.pickPalletCode != null ? line.pickPalletCode : line.PickPalletCode
+              if (pc !== null && pc !== undefined && String(pc).trim() !== '') return String(pc).trim()
+              return '—'
+            })(),
             locationCode: line.locationCode != null ? line.locationCode : line.LocationCode,
             locationName: line.locationName != null ? line.locationName : line.LocationName,
             quantity: line.quantity != null ? line.quantity : line.Quantity,
@@ -757,6 +829,84 @@
         })
       },
 
+      openBatchCreateWavesModal () {
+        if (!this.selectedRowKeys.length) {
+          this.$message.warning('请勾选至少一张出库单')
+          return
+        }
+        const rows = this.selectedRows || []
+        const rowById = new Map(rows.map((r) => [r.id, r]))
+        const eligibleIds = []
+        for (const id of this.selectedRowKeys) {
+          const r = rowById.get(id)
+          if (!r) continue
+          if (this.isAuditedOutbound(r) && !this.hasWaveCode(r)) {
+            eligibleIds.push(id)
+          }
+        }
+        if (!eligibleIds.length) {
+          this.$message.warning('仅「已审核」且尚未分波次的单据可参与批量拆分波次')
+          return
+        }
+        const ignored = this.selectedRowKeys.length - eligibleIds.length
+        if (ignored > 0) {
+          this.$message.info(`已忽略 ${ignored} 张非已审核或已分波次的勾选，将处理 ${eligibleIds.length} 张`)
+        }
+        this.batchCreateWavesEligibleIds = eligibleIds
+        this.batchCreateWavesPendingCount = eligibleIds.length
+        this.batchCreateWavesModalVisible = true
+      },
+      closeBatchCreateWavesModal () {
+        this.batchCreateWavesModalVisible = false
+        this.batchCreateWavesEligibleIds = []
+        this.batchCreateWavesPendingCount = 0
+        this.batchCreateWavesSubmitting = false
+      },
+      async submitBatchCreateWaves () {
+        if (!this.batchCreateWavesEligibleIds.length) {
+          this.closeBatchCreateWavesModal()
+          return
+        }
+        const cap = Math.min(200, Math.max(1, Number(this.batchMaxOrdersPerWave) || 40))
+        this.batchCreateWavesSubmitting = true
+        try {
+          const res = await wcsSowingWallOutboundBatchCreateWaves({
+            outboundOrderIds: this.batchCreateWavesEligibleIds,
+            maxOrdersPerWave: cap
+          })
+          if (!res.success || !res.data) {
+            this.$message.error(res.message || '批量生成波次失败')
+            return
+          }
+          const raw = res.data.waves || res.data.Waves || []
+          const waves = raw.map((w) => ({
+            waveCode: w.waveCode != null ? w.waveCode : w.WaveCode,
+            outboundCount: w.outboundCount != null ? w.outboundCount : w.OutboundCount
+          })).filter((w) => w.waveCode)
+          const codesText = waves.map((w) => w.waveCode).join('、')
+          if (waves.length <= 1) {
+            this.$message.success(`波次：${codesText}`)
+          } else {
+            this.$notification.success({
+              message: `已生成 ${waves.length} 个波次`,
+              description: codesText,
+              duration: 10
+            })
+          }
+          if (waves[0]) {
+            await this.printPickingHtml(waves[0].waveCode)
+          }
+          this.closeBatchCreateWavesModal()
+          this.selectedRowKeys = []
+          this.selectedRows = []
+          this.$refs.table.refresh(true)
+        } catch (e) {
+          this.$message.error(e.message || '批量生成波次失败')
+        } finally {
+          this.batchCreateWavesSubmitting = false
+        }
+      },
+
       async handleCreateWaveAndPrintPicking () {
         if (!this.selectedRowKeys.length) {
           this.$message.warning('请勾选至少一张出库单')
@@ -765,12 +915,12 @@
         const rows = this.selectedRows || []
         const bad = rows.filter((r) => {
           const s = r.status
-          const pending = s === '待处理' || s === '0'
+          const audited = s === '已审核' || s === '1'
           const hasWave = r.waveCode && String(r.waveCode).trim()
-          return !pending || hasWave
+          return !audited || hasWave
         })
         if (rows.length && bad.length) {
-          this.$message.warning('仅「待处理」且尚未分波次的单据可生成波次')
+          this.$message.warning('仅「已审核」且尚未分波次的单据可生成波次（须先审核再走分拣编组）')
           return
         }
         if (!rows.length && this.selectedRowKeys.length) {
@@ -836,11 +986,13 @@
           const mc = line.materialCode != null ? line.materialCode : line.MaterialCode
           const mn = line.materialName != null ? line.materialName : line.MaterialName
           const spec = line.specification != null ? line.specification : line.Specification
+          const pc = line.pickPalletCode != null ? line.pickPalletCode : line.PickPalletCode
+          const pcText = pc != null && String(pc).trim() !== '' ? String(pc).trim() : '—'
           const lc = line.locationCode != null ? line.locationCode : line.LocationCode
           const ln = line.locationName != null ? line.locationName : line.LocationName
           const qty = line.quantity != null ? line.quantity : line.Quantity
           const u = line.unit != null ? line.unit : line.Unit
-          return `<tr><td>${mc || ''}</td><td>${mn || ''}</td><td>${spec || ''}</td><td>${lc || ''}</td><td>${ln || ''}</td><td style="text-align:right">${qty}</td><td>${u || ''}</td></tr>`
+          return `<tr><td>${mc || ''}</td><td>${mn || ''}</td><td>${spec || ''}</td><td>${pcText}</td><td>${lc || ''}</td><td>${ln || ''}</td><td style="text-align:right">${qty}</td><td>${u || ''}</td></tr>`
         }).join('')
         const wave = d.waveCode || d.WaveCode || waveCode
         el.innerHTML = `
@@ -851,11 +1003,11 @@
             <p><strong>包含出库单：</strong>${orderNos.length ? orderNos.join('、') : '-'}</p>
             <table border="1" cellspacing="0" cellpadding="6" style="width:100%;border-collapse:collapse;margin-top:12px;font-size:13px">
               <thead><tr>
-                <th>物料编码</th><th>物料名称</th><th>规格</th><th>库位编码</th><th>库位名称</th><th>拣货数量</th><th>单位</th>
+                <th>物料编码</th><th>物料名称</th><th>规格</th><th>容器/托盘</th><th>库位编码</th><th>库位名称</th><th>拣货数量</th><th>单位</th>
               </tr></thead>
-              <tbody>${rowsHtml || '<tr><td colspan="7" style="text-align:center">无明细</td></tr>'}</tbody>
+              <tbody>${rowsHtml || '<tr><td colspan="8" style="text-align:center">无明细</td></tr>'}</tbody>
             </table>
-            <p style="margin-top:16px;color:#666;font-size:12px">说明：数量为同一波次内按「物料 + 立体库拣货库位」合并后的汇总，用于总拣。</p>
+            <p style="margin-top:16px;color:#666;font-size:12px">说明：数量为同一波次内按「物料 + 立体库拣货库位 + 容器/托盘」合并后的汇总，用于按容器总拣。</p>
           </div>`
         const w = window.open('', '_blank')
         if (w) {
@@ -865,6 +1017,11 @@
           w.print()
         } else {
           this.$message.warning('请允许弹出窗口以打印，或检查浏览器拦截设置')
+        }
+        try {
+          await wcsSowingWallOutboundRecordPickingListPrinted({ waveCode: wave })
+        } catch (e) {
+          /* 登记打印时间失败不影响已打印单据 */
         }
       }
     }

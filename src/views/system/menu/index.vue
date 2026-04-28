@@ -59,7 +59,7 @@
         <span slot="action" slot-scope="text, record">
           <template>
             <a v-if="hasPerm('sysmenu:edit')" @click="$refs.editForm.edit(record)">编辑</a>
-            <a-divider type="vertical" v-if="hasPerm('sysmenu:edit') & hasPerm('sysmenu:delete')"/>
+            <a-divider type="vertical" v-if="hasPerm('sysmenu:edit') && hasPerm('sysmenu:delete')"/>
             <a-popconfirm v-if="hasPerm('sysmenu:delete')" placement="topRight" title="删除本菜单与下级？" @confirm="() => handleDel(record)">
               <a>删除</a>
             </a-popconfirm>

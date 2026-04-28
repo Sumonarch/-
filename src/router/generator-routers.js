@@ -35,6 +35,11 @@ const constantRouterComponents = {
   'wcs/WcsPutWallPort/index': () => import('@/views/wcs/WcsPutWallPort/index.vue'),
   'wcs/WcsPallet/index': () => import('@/views/wcs/WcsPallet/index.vue'),
   'wcs/WcsSowingWallOutboundWave/index': () => import('../views/wcs/WcsSowingWallOutboundWave/index.vue'),
+  'wcs/WcsSowingWallOutbound/SowingWallOutboundList': () => import('@/views/wcs/WcsSowingWallOutbound/SowingWallOutboundList.vue'),
+  'wcs/WcsOutboundMenuAlias/SowingOutboundPutWall': () => import('@/views/wcs/WcsOutboundMenuAlias/SowingOutboundPutWall.vue'),
+  'wcs/WcsMaterial/index': () => import('@/views/wcs/WcsMaterial/index.vue'),
+  'wcs/WcsLocation/index': () => import('@/views/wcs/WcsLocation/index.vue'),
+  'wcs/WcsInventory/index': () => import('@/views/wcs/WcsInventory/index.vue'),
   'dashboard/BigScreen/index': () => import('@/views/dashboard/BigScreen/index.vue')
 }
 
@@ -53,12 +58,33 @@ function normalizeIwmsUnifiedStockMenus (flatList) {
     const comp = norm(item.component)
     const title = item.meta && item.meta.title != null ? String(item.meta.title) : ''
 
+    // 「出库拣货」「波次拣货」为其它出库/播种出库的别名入口，侧边栏不展示（与业务确认一致）
+    if (
+      comp.includes('WcsOutboundMenuAlias/OutboundStandardPick') ||
+      comp.includes('WcsOutboundMenuAlias/WaveBatchPick')
+    ) {
+      item.hidden = true
+      if (item.meta) item.meta.show = false
+      return
+    }
+
     if (comp.includes('WcsSowingWallInbound') || /播种墙.*入库/.test(title)) {
       item.hidden = true
       if (item.meta) item.meta.show = false
       return
     }
-    if (comp.includes('WcsSowingWallOutbound') || /播种墙.*出库/.test(title)) {
+
+    /** 勿用 comp.includes('WcsSowingWallOutbound')：会误伤 WcsSowingWallOutboundWave（波次元数据页） */
+    const compLower = comp.toLowerCase()
+    const isLegacySowingWallOutboundList =
+      compLower.includes('/wcssowingwalloutbound/sowingwalloutboundlist') ||
+      compLower.includes('\\wcssowingwalloutbound\\sowingwalloutboundlist')
+    if (isLegacySowingWallOutboundList) {
+      item.hidden = true
+      if (item.meta) item.meta.show = false
+      return
+    }
+    if (/播种墙.*出库/.test(title) && !/波次/.test(title) && !/播种出库/.test(title)) {
       item.hidden = true
       if (item.meta) item.meta.show = false
       return
@@ -76,14 +102,88 @@ function normalizeIwmsUnifiedStockMenus (flatList) {
   })
 }
 
+function normMenuPath (p) {
+  if (p == null || p === '') return ''
+  let s = String(p).replace(/\\/g, '/').trim()
+  if (!s.startsWith('http')) s = s.replace(/\/{2,}/g, '/')
+  return s.toLowerCase().replace(/\/$/, '')
+}
+
+function normMenuComponent (c) {
+  if (c == null || c === '') return ''
+  let s = String(c).replace(/\\/g, '/').trim()
+  s = s.replace(/^@\/?views\/?/i, '')
+  s = s.replace(/\.vue$/i, '')
+  return s.toLowerCase()
+}
+
+function isLayoutOnlyComponent (comp) {
+  const n = normMenuComponent(comp)
+  return n === 'routeview' || n === 'pageview' || n === 'basiclayout' || n === 'blanklayout' || n === 'iframe'
+}
+
+/** 是否为前端兜底注入的静态菜单（与库内菜单冲突时应让位于库） */
+function isLikelyStaticInjectedMenu (item) {
+  const id = item && item.id
+  if (typeof id === 'number' && id >= 999990 && id <= 999999) return true
+  if (typeof id === 'string' && id.indexOf('static-') === 0) return true
+  return false
+}
+
+/**
+ * 判断两项是否指向同一业务页面（path / 路由名 / 组件 任一一致即视为重复，兼容库中 Router、Code 与静态配置不一致）。
+ */
+function isSameMenuTarget (a, b) {
+  if (!a || !b) return false
+  const ap = normMenuPath(a.path)
+  const bp = normMenuPath(b.path)
+  if (ap && bp && ap === bp) return true
+  const an = String(a.name || a.key || a.code || '').toLowerCase()
+  const bn = String(b.name || b.key || b.code || '').toLowerCase()
+  if (an && bn && an === bn) return true
+  if (!isLayoutOnlyComponent(a.component) && !isLayoutOnlyComponent(b.component)) {
+    const ac = normMenuComponent(a.component)
+    const bc = normMenuComponent(b.component)
+    if (ac && bc && ac === bc) return true
+  }
+  return false
+}
+
+function staticExtraAlreadyCovered (flatList, m) {
+  return flatList.some((x) => isSameMenuTarget(x, m))
+}
+
+/** 建树前去掉同一页面的重复项（优先保留库菜单） */
+function dedupeFlatMenuList (list) {
+  if (!Array.isArray(list) || list.length === 0) return list
+  const out = []
+  list.forEach((item) => {
+    const dupIdx = out.findIndex((k) => isSameMenuTarget(k, item))
+    if (dupIdx < 0) {
+      out.push(item)
+      return
+    }
+    const existing = out[dupIdx]
+    if (isLikelyStaticInjectedMenu(existing) && !isLikelyStaticInjectedMenu(item)) {
+      out[dupIdx] = item
+    }
+  })
+  return out
+}
+
 function assignWcsStaticMenuParents (flatList) {
   const parentTitleByKey = {
     wcsLogisticsStockFlow: '库存管理',
+    wcsInventory: '库存管理',
     wcsInboundAllocationPolicy: '入库管理',
     wcsPutawayOrder: '入库管理',
+    wcsMaterial: '基础资料',
+    wcsLocation: '基础资料',
     wcsPutWallPort: '基础资料',
     wcsPallet: '基础资料',
-    wcsSowingWallOutboundWave: '出库管理'
+    wcsSowingWallOutboundWave: '出库管理',
+    wcsSowingWallOutboundOrder: '出库管理',
+    wcsOutboundSowingPutWall: '出库管理'
   }
   const findIdByMenuTitle = (title) => {
     const m = flatList.find((x) => x && x.meta && x.meta.title === title)
@@ -95,14 +195,18 @@ function assignWcsStaticMenuParents (flatList) {
     return cache[t]
   }
   flatList.forEach((item) => {
-    const want = parentTitleByKey[item.key]
+    const routeKey = item.key || item.name
+    const want = parentTitleByKey[routeKey]
     if (!want) return
     const pid = resolve(want)
     if (pid) item.pid = pid
   })
 }
 
-/** 无需在后台菜单配置的固定页面，登录生成路由时自动并入 */
+/**
+ * 无需在后台菜单配置的固定页面，登录生成路由时自动并入（与数据库 path 相同时不会重复）。
+ * 完整清单可执行 SqlScripts/20260428_iwms_menus_complete.sql 写入数据库，便于菜单管理与授权。
+ */
 const staticExtraMenus = [
   {
     id: 999990,
@@ -121,7 +225,7 @@ const staticExtraMenus = [
     path: '/wcs-stacker',
     component: 'RouteView',
     redirect: '/wcs/stackerCraneTask',
-    meta: { title: '堆垛与队列', icon: 'cluster', show: true }
+    meta: { title: '堆垛机队列', icon: 'cluster', show: true }
   },
   {
     id: 999991,
@@ -130,7 +234,7 @@ const staticExtraMenus = [
     name: 'stackerCraneTask',
     path: '/wcs/stackerCraneTask',
     component: 'wcs/StackerCraneTask/index',
-    meta: { title: '堆垛机任务', icon: 'deployment-unit', show: true }
+    meta: { title: '堆垛机任务', show: true }
   },
   {
     id: 999992,
@@ -139,7 +243,7 @@ const staticExtraMenus = [
     name: 'wcsMessageQueue',
     path: '/wcs/message-queue',
     component: 'wcs/WcsMessageQueue/index',
-    meta: { title: '消息队列', icon: 'ordered-list', show: true }
+    meta: { title: '消息队列', show: true }
   },
   {
     id: 999993,
@@ -148,7 +252,16 @@ const staticExtraMenus = [
     name: 'stackerCraneSettings',
     path: '/wcs/stacker-crane-settings',
     component: 'wcs/StackerCraneSettings/index',
-    meta: { title: '堆垛机与队列策略', icon: 'setting', show: true }
+    meta: { title: '堆垛机与队列策略', show: true }
+  },
+  {
+    id: 'static-wcs-inventory',
+    pid: '00000000-0000-0000-0000-000000000000',
+    key: 'wcsInventory',
+    name: 'wcsInventory',
+    path: '/logistics-wcs/inventory',
+    component: 'wcs/WcsInventory/index',
+    meta: { title: '库存列表', show: true }
   },
   {
     id: 'static-wcs-stock-flow',
@@ -157,7 +270,25 @@ const staticExtraMenus = [
     name: 'wcsLogisticsStockFlow',
     path: '/logistics-wcs/stock-flow',
     component: 'wcs/WcsMaterialStockFlow/index',
-    meta: { title: '库存流水', icon: 'unordered-list', show: true }
+    meta: { title: '库存流水', show: true }
+  },
+  {
+    id: 'static-wcs-material',
+    pid: '00000000-0000-0000-0000-000000000000',
+    key: 'wcsMaterial',
+    name: 'wcsMaterial',
+    path: '/logistics-wcs/material',
+    component: 'wcs/WcsMaterial/index',
+    meta: { title: '物料管理', show: true }
+  },
+  {
+    id: 'static-wcs-location',
+    pid: '00000000-0000-0000-0000-000000000000',
+    key: 'wcsLocation',
+    name: 'wcsLocation',
+    path: '/logistics-wcs/location',
+    component: 'wcs/WcsLocation/index',
+    meta: { title: '库位管理', show: true }
   },
   {
     id: 'static-wcs-inbound-allocation-policy',
@@ -166,7 +297,7 @@ const staticExtraMenus = [
     name: 'wcsInboundAllocationPolicy',
     path: '/logistics-wcs/inbound-allocation-policy',
     component: 'wcs/WcsInboundAllocationPolicy/index',
-    meta: { title: '入库分配策略', icon: 'control', show: true }
+    meta: { title: '入库分配策略', show: true }
   },
   {
     id: 'static-wcs-putaway-order',
@@ -175,7 +306,7 @@ const staticExtraMenus = [
     name: 'wcsPutawayOrder',
     path: '/logistics-wcs/putaway-order',
     component: 'wcs/WcsPutawayOrder/index',
-    meta: { title: '上架单', icon: 'inbox', show: true }
+    meta: { title: '上架单', show: true }
   },
   {
     id: 'static-wcs-put-wall-port',
@@ -184,7 +315,7 @@ const staticExtraMenus = [
     name: 'wcsPutWallPort',
     path: '/logistics-wcs/put-wall-port',
     component: 'wcs/WcsPutWallPort/index',
-    meta: { title: '播种墙格口', icon: 'appstore', show: true }
+    meta: { title: '播种墙格口', show: true }
   },
   {
     id: 'static-wcs-pallet',
@@ -193,7 +324,25 @@ const staticExtraMenus = [
     name: 'wcsPallet',
     path: '/logistics-wcs/pallet',
     component: 'wcs/WcsPallet/index',
-    meta: { title: 'IWMS容器', icon: 'block', show: true }
+    meta: { title: 'IWMS容器', show: true }
+  },
+  {
+    id: 'static-wcs-sowing-outbound-order',
+    pid: '00000000-0000-0000-0000-000000000000',
+    key: 'wcsSowingWallOutboundOrder',
+    name: 'wcsSowingWallOutboundOrder',
+    path: '/logistics-wcs/sowing-outbound-orders',
+    component: 'wcs/WcsSowingWallOutbound/SowingWallOutboundList',
+    meta: { title: '播种出库单', show: true }
+  },
+  {
+    id: 'static-wcs-outbound-sowing-put-wall',
+    pid: '00000000-0000-0000-0000-000000000000',
+    key: 'wcsOutboundSowingPutWall',
+    name: 'wcsOutboundSowingPutWall',
+    path: '/logistics-wcs/outbound-sowing-put-wall',
+    component: 'wcs/WcsOutboundMenuAlias/SowingOutboundPutWall',
+    meta: { title: '出库播种墙', show: true }
   },
   {
     id: 'static-wcs-sowing-outbound-wave',
@@ -202,7 +351,7 @@ const staticExtraMenus = [
     name: 'wcsSowingWallOutboundWave',
     path: '/logistics-wcs/sowing-outbound-waves',
     component: 'wcs/WcsSowingWallOutboundWave/index',
-    meta: { title: '播种出库波次', icon: 'cluster', show: true }
+    meta: { title: '出库波次', show: true }
   }
 ]
 
@@ -340,16 +489,17 @@ export const generatorDynamicRouter = (data) => {
   return new Promise((resolve, reject) => {
     const resNav = [...((data && data.antDesignmenus) || [])]
     staticExtraMenus.forEach((m) => {
-      if (!resNav.some((x) => x.path === m.path || x.key === m.key)) {
+      if (!staticExtraAlreadyCovered(resNav, m)) {
         resNav.push(m)
       }
     })
     assignWcsStaticMenuParents(resNav)
     normalizeIwmsUnifiedStockMenus(resNav)
+    const mergedFlat = dedupeFlatMenuList(resNav)
     const menuNav = []
     const childrenNav = []
     //      后端数据, 根级树数组,  根级 PID
-    listToTree(resNav, childrenNav, '00000000-0000-0000-0000-000000000000')
+    listToTree(mergedFlat, childrenNav, '00000000-0000-0000-0000-000000000000')
 
     /**
      * 增加静态网页

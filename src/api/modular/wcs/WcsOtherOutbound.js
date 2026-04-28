@@ -220,3 +220,15 @@ export function wcsOtherOutboundRedispatchStackerTasks (parameter) {
     data: parameter
   })
 }
+
+/**
+ * 勾选的待处理标准出库单 → 转播种墙出库并生成波次（与播种墙出库「生成波次」同一后端逻辑）
+ * Body: { outboundOrderIds: string[] }
+ */
+export function wcsOtherOutboundCreateWave (parameter) {
+  return axios({
+    url: '/wcsOtherOutbound/CreateWave',
+    method: 'post',
+    data: parameter
+  })
+}

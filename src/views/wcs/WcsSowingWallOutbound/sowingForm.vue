@@ -10,14 +10,22 @@
       <div v-if="order">
         <a-descriptions size="small" bordered :column="2">
           <a-descriptions-item label="出库单号">{{ order.orderCode || order.orderNo }}</a-descriptions-item>
-          <a-descriptions-item label="当前状态">{{ order.status }}</a-descriptions-item>
+          <a-descriptions-item label="波次号">{{ (order.waveCode || order.WaveCode) || '—' }}</a-descriptions-item>
         </a-descriptions>
 
-        <div style="margin-top: 16px;" v-if="needsStartSowing">
+        <div style="margin-top: 16px;" v-if="pendingWaveBeforeSowing">
+          <a-alert
+            type="warning"
+            show-icon
+            message="请先在列表中「生成波次」或加入已有波次，再开始播种；波次用于多订单分拣编组，与审核结果独立。"
+          />
+        </div>
+
+        <div style="margin-top: 16px;" v-else-if="needsStartSowing">
           <a-alert
             type="info"
             show-icon
-            message="审核已完成、立体库库存已扣减。请点击「开始播种」，再进行扫码亮灯与确认投放。"
+            message="审核已完成、库存已扣减。请点击「开始播种」，再扫码亮灯与确认投放到格口。"
           />
           <a-button type="primary" style="margin-top: 12px;" @click="startSowing" :loading="actionLoading">
             开始播种
@@ -111,9 +119,19 @@ export default {
     }
   },
   computed: {
+    hasWaveCode () {
+      const w = this.order && (this.order.waveCode || this.order.WaveCode)
+      return !!(w && String(w).trim())
+    },
+    pendingWaveBeforeSowing () {
+      const s = this.order && this.order.status
+      const audited = s === '已审核' || s === '1'
+      return audited && !this.hasWaveCode
+    },
     needsStartSowing () {
       const s = this.order && this.order.status
-      return s === '已审核' || s === '1'
+      const audited = s === '已审核' || s === '1'
+      return audited && this.hasWaveCode
     },
     canOperateSow () {
       const s = this.order && this.order.status
@@ -123,7 +141,12 @@ export default {
   methods: {
     show (record) {
       this.visible = true
-      this.order = { ...record, orderCode: record.orderCode || record.orderNo, status: this.normalizeStatus(record.status) }
+      this.order = {
+        ...record,
+        orderCode: record.orderCode || record.orderNo,
+        waveCode: record.waveCode != null ? record.waveCode : record.WaveCode,
+        status: this.normalizeStatus(record.status)
+      }
       this.materialCode = ''
       this.hints = []
     },
