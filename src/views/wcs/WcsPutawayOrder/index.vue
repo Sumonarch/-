@@ -23,7 +23,7 @@
           <a-row :gutter="48" style="margin-top: 8px">
             <a-col :md="8" :sm="24">
               <a-form-item label="关键词">
-                <a-input v-model="queryParam.name" allow-clear placeholder="上架单号/托盘" />
+                <a-input v-model="queryParam.name" allow-clear placeholder="上架单号/容器" />
               </a-form-item>
             </a-col>
           </a-row>
@@ -91,14 +91,14 @@
               <a-descriptions-item label="上架单号">{{ current.orderCode }}</a-descriptions-item>
               <a-descriptions-item label="入库单号">{{ current.inboundOrderNo || '—' }}</a-descriptions-item>
               <a-descriptions-item label="入库模式">{{ current.inboundMode || '—' }}</a-descriptions-item>
-              <a-descriptions-item label="托盘号">{{ current.palletCode || '—' }}</a-descriptions-item>
+              <a-descriptions-item label="容器号">{{ current.palletCode || '—' }}</a-descriptions-item>
               <a-descriptions-item label="上架库位">{{ current.locationCode || '—' }}</a-descriptions-item>
               <a-descriptions-item label="自动分配">{{ current.useAutoLocation ? '是' : '否' }}</a-descriptions-item>
               <a-descriptions-item label="状态">{{ statusText(current.status) }}</a-descriptions-item>
             </a-descriptions>
             <a-space v-if="current.status === '待上架'" style="margin-bottom: 12px">
-              <a-button type="primary" @click="openRebindPallet">改绑托盘</a-button>
-              <span style="color: #888; font-size: 12px">自动解除原托并绑定新码（一单一托）</span>
+              <a-button type="primary" @click="openRebindPallet">改绑容器</a-button>
+              <span style="color: #888; font-size: 12px">自动解除原容器并绑定新码（一单一容器）</span>
             </a-space>
             <a-divider />
             <a-table :columns="detailCols" :data-source="current.details || []" row-key="id" :pagination="false" size="small" />
@@ -107,7 +107,7 @@
       </a-drawer>
     </a-card>
     <a-modal
-      title="改绑托盘"
+      title="改绑容器"
       :visible="rebindPalletVisible"
       :confirmLoading="rebindPalletLoading"
       okText="确定"
@@ -117,11 +117,11 @@
     >
       <a-input
         v-model="rebindPalletCode"
-        placeholder="新托盘码（与实物一致）"
+        placeholder="新容器（托盘）码（与实物一致）"
         :maxLength="128"
         @pressEnter="submitRebindPallet"
       />
-      <p style="margin-top: 8px; color: #888; font-size: 12px">与当前托相同时不提交；新托不得占用在其它未完结上架单上。</p>
+      <p style="margin-top: 8px; color: #888; font-size: 12px">与当前容器相同时不提交；新容器不得占用在其它未完结上架单上。</p>
     </a-modal>
   </div>
 </template>
@@ -162,7 +162,7 @@ export default {
         { title: '上架单号', dataIndex: 'orderCode', scopedSlots: { customRender: 'orderCodeLink' } },
         { title: '入库单号', dataIndex: 'inboundOrderNo', customRender: (t) => t || '—' },
         { title: '入库模式', dataIndex: 'inboundMode', width: 100, customRender: (t) => t || '—' },
-        { title: '托盘号', dataIndex: 'palletCode' },
+        { title: '容器号', dataIndex: 'palletCode' },
         { title: '库位', dataIndex: 'locationCode' },
         { title: '状态', dataIndex: 'status', scopedSlots: { customRender: 'status' } },
         { title: '创建时间', dataIndex: 'createdTime' },
@@ -203,7 +203,7 @@ export default {
     submitRebindPallet () {
       const code = (this.rebindPalletCode || '').trim()
       if (!code) {
-        this.$message.warning('请输入新托盘码')
+        this.$message.warning('请输入新容器（托盘）码')
         return
       }
       if (!this.current || !this.current.id) return

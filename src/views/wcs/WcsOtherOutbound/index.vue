@@ -77,14 +77,22 @@
               <a-menu-item>
                 <a @click="$refs.editForm.edit(record)">编辑</a>
               </a-menu-item>
-              <a-menu-item v-if="!isAudited(record.status)">
-                               <a-popconfirm placement="topRight" title="确认审核？将扣减库存并入队堆垛出库（立库为整箱下架）。若某明细出库量小于该库位原库存，拣货后请在明细抽屉中对立库行点「送回原库位」。" @confirm="() => audit(record)">
+              <a-menu-item v-if="!isAudited(record.status) && !isShipped(record.status) && !isCompleted(record.status)">
+                <a-popconfirm placement="topRight" title="确认审核？将扣减库存并入队堆垛出库（立库为整箱下架）。若某明细出库量小于该库位原库存，拣货后请在明细抽屉中对立库行点「送回原库位」。" @confirm="() => audit(record)">
                   <a>审核</a>
                 </a-popconfirm>
               </a-menu-item>
-              <a-menu-item v-else>
+              <a-menu-item v-if="isAudited(record.status) && !isShipped(record.status) && !isCompleted(record.status)">
                 <a-popconfirm placement="topRight" title="确认反审核当前单据？" @confirm="() => unAudit(record)">
                   <a>反审核</a>
+                </a-popconfirm>
+              </a-menu-item>
+              <a-menu-item v-if="isAudited(record.status) && !isShipped(record.status) && !isCompleted(record.status)">
+                <a @click="showShipmentModal(record)">发货确认</a>
+              </a-menu-item>
+              <a-menu-item v-if="isShipped(record.status) && !isCompleted(record.status)">
+                <a-popconfirm placement="topRight" title="确认完成出库？" @confirm="() => completeOutbound(record)">
+                  <a>完成出库</a>
                 </a-popconfirm>
               </a-menu-item>
               <a-menu-item v-if="showRedispatchStacker(record)">
@@ -101,7 +109,7 @@
           </a-dropdown>
         </span>
         <span slot="status" slot-scope="text, record">
-          <a-tag :color="isAudited(text) ? 'green' : 'red'">{{ isAudited(text) ? '已审核' : '未审核' }}</a-tag>
+          <a-tag :color="getStatusColor(text)">{{ text && text !== '0' ? text : '待审核' }}</a-tag>
           <template v-if="hasStackerDispatchError(record)">
             <a-tooltip :title="record.stackerDispatchError">
               <a-tag color="orange" style="margin-left: 4px">堆垛异常</a-tag>
@@ -119,6 +127,49 @@
       </s-table>
       <import-form ref="importForm" @ok="handleOk" />
       <edit-form ref="editForm" @ok="handleOk" />
+      <!-- 发货确认模态框 -->
+      <a-modal
+        title="发货确认"
+        :visible="shipmentVisible"
+        @ok="handleShipment"
+        @cancel="shipmentVisible = false"
+        :confirmLoading="confirmLoading"
+        width="700px"
+      >
+        <a-form :label-col="{ span: 5 }" :wrapper-col="{ span: 18 }">
+          <a-form-item label="物流单号">
+            <a-input
+              v-model="shipmentData.logisticsNo"
+              placeholder="请输入物流单号"
+            />
+          </a-form-item>
+          <a-form-item label="物流公司">
+            <a-input
+              v-model="shipmentData.logisticsCompany"
+              placeholder="请输入物流公司"
+            />
+          </a-form-item>
+          <a-form-item label="收货地址">
+            <a-textarea
+              v-model="shipmentData.shippingAddress"
+              placeholder="请输入收货地址"
+              :rows="2"
+            />
+          </a-form-item>
+          <a-form-item label="收货人">
+            <a-input
+              v-model="shipmentData.receiver"
+              placeholder="请输入收货人"
+            />
+          </a-form-item>
+          <a-form-item label="收货人电话">
+            <a-input
+              v-model="shipmentData.receiverPhone"
+              placeholder="请输入收货人电话"
+            />
+          </a-form-item>
+        </a-form>
+      </a-modal>
       <!-- 明细抽屉 -->
       <a-drawer
         title="出库明细"
@@ -143,7 +194,7 @@
             <a-descriptions-item label="出库类型">{{ currentRecord.outboundType || '无' }}</a-descriptions-item>
             <a-descriptions-item label="客户">{{ currentRecord.customer || '无' }}</a-descriptions-item>
             <a-descriptions-item label="出库日期">{{ currentRecord.outboundDate || '无' }}</a-descriptions-item>
-            <a-descriptions-item label="状态">{{ isAudited(currentRecord.status) ? '已审核' : '未审核' }}</a-descriptions-item>
+            <a-descriptions-item label="状态">{{ currentRecord.status }}</a-descriptions-item>
             <a-descriptions-item v-if="hasStackerDispatchError(currentRecord)" label="堆垛下发" :span="2">
               <a-tag color="orange">异常</a-tag>
               <span style="margin-left: 8px">{{ currentRecord.stackerDispatchError }}</span>
@@ -158,6 +209,36 @@
             </a-descriptions-item>
             <a-descriptions-item label="创建人">{{ currentRecord.createdUserName || '无' }}</a-descriptions-item>
             <a-descriptions-item label="出库操作人">{{ currentRecord.operateUserName || '无' }}</a-descriptions-item>
+            <a-descriptions-item label="审核人" v-if="currentRecord.auditUserName">
+              {{ currentRecord.auditUserName }}
+            </a-descriptions-item>
+            <a-descriptions-item label="审核时间" v-if="currentRecord.auditTime">
+              {{ currentRecord.auditTime }}
+            </a-descriptions-item>
+            <a-descriptions-item label="审核备注" v-if="currentRecord.auditRemark" :span="2">
+              {{ currentRecord.auditRemark }}
+            </a-descriptions-item>
+            <a-descriptions-item label="发货人" v-if="currentRecord.shipmentUserName">
+              {{ currentRecord.shipmentUserName }}
+            </a-descriptions-item>
+            <a-descriptions-item label="发货时间" v-if="currentRecord.shipmentTime">
+              {{ currentRecord.shipmentTime }}
+            </a-descriptions-item>
+            <a-descriptions-item label="物流公司" v-if="currentRecord.logisticsCompany">
+              {{ currentRecord.logisticsCompany }}
+            </a-descriptions-item>
+            <a-descriptions-item label="物流单号" v-if="currentRecord.logisticsNo">
+              {{ currentRecord.logisticsNo }}
+            </a-descriptions-item>
+            <a-descriptions-item label="收货地址" v-if="currentRecord.shippingAddress" :span="2">
+              {{ currentRecord.shippingAddress }}
+            </a-descriptions-item>
+            <a-descriptions-item label="收货人" v-if="currentRecord.receiver">
+              {{ currentRecord.receiver }}
+            </a-descriptions-item>
+            <a-descriptions-item label="收货人电话" v-if="currentRecord.receiverPhone">
+              {{ currentRecord.receiverPhone }}
+            </a-descriptions-item>
             <a-descriptions-item label="总数量">{{ currentRecord.totalQuantity || 0 }}</a-descriptions-item>
             <a-descriptions-item label="描述" :span="2">{{ currentRecord.description || '无' }}</a-descriptions-item>
             <a-descriptions-item label="备注" :span="2">{{ currentRecord.remark || '无' }}</a-descriptions-item>
@@ -174,16 +255,8 @@
             :scroll="{ x: detailTableScrollX }"
           >
             <span slot="quantity" slot-scope="text">{{ text }}</span>
-            <span slot="stackerOutboundHint" slot-scope="text">
-              <template v-if="text">
-                <a-tooltip :title="text" placement="topLeft" :overlay-style="{ maxWidth: '520px' }">
-                  <span class="detail-stacker-hint-cell">{{ text }}</span>
-                </a-tooltip>
-              </template>
-              <span v-else>—</span>
-            </span>
             <span slot="detailReturnSlot" slot-scope="text, row">
-              <template v-if="isAudited(currentRecord.status) && row.isPartialOutbound && row.isStackerMappedLocation">
+              <template v-if="isAudited(currentRecord.status) && row.allowReturnRemainder && row.isStackerMappedLocation">
                 <template v-if="!row.returnToOriginalSlotAt">
                   <a-button type="primary" size="small" @click="dispatchReturnRemainder(row, {})">余量回库</a-button>
                   <a-button type="link" size="small" style="margin-left: 6px" @click="dispatchReturnRemainder(row, { preferOriginalSlot: true })">送回原库位</a-button>
@@ -193,7 +266,7 @@
                   <template v-if="row.returnRemainderLocationCode"> → {{ row.returnRemainderLocationCode }}</template>
                 </span>
               </template>
-              <span v-else-if="row.isPartialOutbound" style="color: #999;">非立库</span>
+              <span v-else-if="row.allowReturnRemainder" style="color: #999;">非立库</span>
               <span v-else style="color: #999;">—</span>
             </span>
           </a-table>
@@ -206,7 +279,7 @@
 
 <script>
   import { STable, XCard, XDown } from '@/components'
-  import { wcsOtherOutboundPage, wcsOtherOutboundDelete, wcsOtherOutboundExport, wcsOtherOutboundExportSelected, wcsOtherOutboundAudit, wcsOtherOutboundUnAudit, wcsOtherOutboundGetById, wcsOtherOutboundDispatchReturnToSlot, wcsOtherOutboundRedispatchStackerTasks } from '@/api/modular/wcs/WcsOtherOutbound'
+  import { wcsOtherOutboundPage, wcsOtherOutboundDelete, wcsOtherOutboundExport, wcsOtherOutboundExportSelected, wcsOtherOutboundAudit, wcsOtherOutboundUnAudit, wcsOtherOutboundGetById, wcsOtherOutboundDispatchReturnToSlot, wcsOtherOutboundRedispatchStackerTasks, wcsOtherOutboundConfirmShipment, wcsOtherOutboundCompleteOutbound } from '@/api/modular/wcs/WcsOtherOutbound'
   import importForm from './importForm'
   import editForm from './editForm'
 
@@ -223,6 +296,7 @@
       return {
         hasSearched: false,
         queryParam: {},
+        confirmLoading: false,
         columns: [
           {
             title: '出库单号',
@@ -230,29 +304,49 @@
             scopedSlots: { customRender: 'orderCodeLink' }
           },
           {
-            title: '新增时间',
-            dataIndex: 'createdTime'
-          },
-          {
-            title: '创建人',
-            dataIndex: 'createdUserName'
-          },
-          {
-            title: '出库操作人',
-            dataIndex: 'operateUserName'
-          },
-          {
             title: '单据状态',
             dataIndex: 'status',
             scopedSlots: { customRender: 'status' }
           },
           {
+            title: '出库类型',
+            dataIndex: 'outboundType',
+            width: 120
+          },
+          {
+            title: '客户',
+            dataIndex: 'customer',
+            width: 160
+          },
+          {
             title: '总数量',
-            dataIndex: 'totalQuantity'
+            dataIndex: 'totalQuantity',
+            width: 100
+          },
+          {
+            title: '物流单号',
+            dataIndex: 'logisticsNo',
+            width: 160
           },
           {
             title: '备注',
-            dataIndex: 'remark'
+            dataIndex: 'remark',
+            width: 180
+          },
+          {
+            title: '新增时间',
+            dataIndex: 'createdTime',
+            width: 170
+          },
+          {
+            title: '创建人',
+            dataIndex: 'createdUserName',
+            width: 100
+          },
+          {
+            title: '出库操作人',
+            dataIndex: 'operateUserName',
+            width: 100
           },
           {
             title: '操作',
@@ -317,7 +411,17 @@
         // 明细抽屉相关
         detailVisible: false,
         detailLoading: false,
-        currentRecord: null
+        currentRecord: null,
+        // 发货确认模态框
+        shipmentVisible: false,
+        currentShipmentRecord: null,
+        shipmentData: {
+          logisticsNo: '',
+          logisticsCompany: '',
+          shippingAddress: '',
+          receiver: '',
+          receiverPhone: ''
+        }
       }
     },
 
@@ -325,7 +429,7 @@
       /** 与「其它入库」详情明细表一致；出库单在存在部分出库时再追加「送回原库位」列 */
       showDetailReturnColumn () {
         if (!this.currentRecord || !this.isAudited(this.currentRecord.status)) return false
-        return (this.currentRecord.details || []).some((row) => row.isPartialOutbound)
+        return (this.currentRecord.details || []).some((row) => row.allowReturnRemainder)
       },
       detailColumns () {
         const cols = [
@@ -350,6 +454,12 @@
             width: 148
           },
           {
+            title: '拣货托盘',
+            dataIndex: 'pickPalletCode',
+            width: 148,
+            customRender: (t) => (t != null && String(t).trim() !== '' ? t : '—')
+          },
+          {
             title: '数量',
             dataIndex: 'quantity',
             width: 88,
@@ -361,12 +471,6 @@
             width: 88,
             align: 'right',
             customRender: (t) => (t != null && t !== '' ? t : '—')
-          },
-          {
-            title: '堆垛说明',
-            dataIndex: 'stackerFlowHint',
-            width: 280,
-            scopedSlots: { customRender: 'stackerOutboundHint' }
           },
           {
             title: '单位',
@@ -397,13 +501,26 @@
       },
       /** 列宽合计，略大于各列 width 之和，保证横向滚动留白 */
       detailTableScrollX () {
-        return this.showDetailReturnColumn ? 1720 : 1480
+        return this.showDetailReturnColumn ? 1600 : 1360
       }
     },
 
     methods: {
       isAudited (status) {
         return status === '已审核' || status === '1'
+      },
+      isShipped (status) {
+        return status === '已发货'
+      },
+      isCompleted (status) {
+        return status === '已完成'
+      },
+      getStatusColor (status) {
+        if (!status || status === '0') return 'default'
+        if (status === '已审核' || status === '1') return 'green'
+        if (status === '已发货') return 'blue'
+        if (status === '已完成') return 'purple'
+        return 'red'
       },
       /** 有堆垛下发异常且已审核时可重新下发 */
       showRedispatchStacker (record) {
@@ -590,6 +707,54 @@
         }).catch((err) => {
           this.$message.error((err && err.message) || '下发失败')
         })
+      },
+      // 显示发货确认模态框
+      showShipmentModal (record) {
+        this.currentShipmentRecord = record
+        this.shipmentData = {
+          logisticsNo: record.logisticsNo || '',
+          logisticsCompany: record.logisticsCompany || '',
+          shippingAddress: record.shippingAddress || '',
+          receiver: record.receiver || '',
+          receiverPhone: record.receiverPhone || ''
+        }
+        this.shipmentVisible = true
+      },
+      // 处理发货确认
+      handleShipment () {
+        this.confirmLoading = true
+        wcsOtherOutboundConfirmShipment({
+          id: this.currentShipmentRecord.id,
+          ...this.shipmentData
+        }).then((res) => {
+          if (res.success) {
+            this.$message.success('发货确认成功')
+            this.shipmentVisible = false
+            this.$refs.table.refresh()
+          } else {
+            this.$message.error('发货确认失败：' + res.message)
+          }
+        }).catch((err) => {
+          this.$message.error('发货确认错误：' + err.message)
+        }).finally(() => {
+          this.confirmLoading = false
+        })
+      },
+      // 完成出库
+      completeOutbound (record) {
+        this.confirmLoading = true
+        wcsOtherOutboundCompleteOutbound({ id: record.id }).then((res) => {
+          if (res.success) {
+            this.$message.success('完成出库成功')
+            this.$refs.table.refresh()
+          } else {
+            this.$message.error('完成出库失败：' + res.message)
+          }
+        }).catch((err) => {
+          this.$message.error('完成出库错误：' + err.message)
+        }).finally(() => {
+          this.confirmLoading = false
+        })
       }
     }
   }
@@ -651,14 +816,5 @@
       padding: 6px 8px;
       vertical-align: top;
     }
-  }
-
-  .detail-stacker-hint-cell {
-    display: inline-block;
-    max-width: 260px;
-    white-space: normal;
-    word-break: break-word;
-    line-height: 1.45;
-    cursor: help;
   }
 </style>

@@ -9,7 +9,7 @@
                 <a-input
                   v-model="queryParam.name"
                   allow-clear
-                  placeholder="单号 / 任务号 / SKU / 物料编码 / 物料名称 / 库位编码 / 库位名称"
+                  placeholder="单号 / 任务号 / SKU / 物料编码 / 物料名称 / 容器编码 / 库位编码"
                 />
               </a-form-item>
             </a-col>

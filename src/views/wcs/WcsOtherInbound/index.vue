@@ -263,7 +263,7 @@
             <span slot="putawayListAction" slot-scope="text, record">
               <template v-if="record.status === '待上架'">
                 <a-popconfirm
-                  title="确认上架后将入账并占用库位，须已绑定托盘；是否继续？"
+                  title="确认上架后将入账并占用库位，须已绑定容器；是否继续？"
                   @confirm="() => auditPutawayInDrawer(record)"
                 >
                   <a>确认上架</a>
@@ -290,7 +290,7 @@
               <a-descriptions-item label="上架单号">{{ putawayOrderDetail.orderCode }}</a-descriptions-item>
               <a-descriptions-item label="入库单号">{{ putawayOrderDetail.inboundOrderNo || '—' }}</a-descriptions-item>
               <a-descriptions-item label="入库模式">{{ putawayOrderDetail.inboundMode || '—' }}</a-descriptions-item>
-              <a-descriptions-item label="托盘号">{{ putawayOrderDetail.palletCode || '—' }}</a-descriptions-item>
+              <a-descriptions-item label="容器号">{{ putawayOrderDetail.palletCode || '—' }}</a-descriptions-item>
               <a-descriptions-item label="上架库位">{{ putawayOrderDetail.locationCode || '—' }}</a-descriptions-item>
               <a-descriptions-item label="自动分配">{{ putawayOrderDetail.useAutoLocation ? '是' : '否' }}</a-descriptions-item>
               <a-descriptions-item label="状态">{{ putawayStatusText(putawayOrderDetail.status) }}</a-descriptions-item>
@@ -314,7 +314,7 @@
 
 <script>
   import { STable, XCard, XDown } from '@/components'
-  import { wcsOtherInboundPage, wcsOtherInboundDelete, wcsOtherInboundExport, wcsOtherInboundExportSelected, wcsOtherInboundAudit, wcsOtherInboundUnAudit, wcsOtherInboundRedispatchStackerTasks, wcsOtherInboundExecuteWarehouseInbound, wcsOtherInboundGetById, wcsOtherInboundBatchAudit } from '@/api/modular/wcs/WcsOtherInbound'
+  import { wcsOtherInboundPage, wcsOtherInboundDelete, wcsOtherInboundExport, wcsOtherInboundExportSelected, wcsOtherInboundAudit, wcsOtherInboundUnAudit, wcsOtherInboundRedispatchStackerTasks, wcsOtherInboundGetById, wcsOtherInboundBatchAudit } from '@/api/modular/wcs/WcsOtherInbound'
   import { wcsPutawayOrderPage, wcsPutawayOrderGetById, wcsPutawayOrderAuditPutaway } from '@/api/modular/wcs/WcsPutawayOrder'
   import importForm from './importForm'
   import editForm from './editForm'
@@ -449,7 +449,7 @@
           { title: '上架单号', dataIndex: 'orderCode', width: 168, scopedSlots: { customRender: 'putawayCodeLink' } },
           { title: '入库单号', dataIndex: 'inboundOrderNo', customRender: (t) => t || '—' },
           { title: '入库模式', dataIndex: 'inboundMode', width: 88, customRender: (t) => t || '—' },
-          { title: '托盘号', dataIndex: 'palletCode', customRender: (t) => t || '—' },
+          { title: '容器号', dataIndex: 'palletCode', customRender: (t) => t || '—' },
           { title: '库位', dataIndex: 'locationCode', customRender: (t) => t || '—' },
           { title: '状态', dataIndex: 'status', scopedSlots: { customRender: 'st' }, width: 100 },
           { title: '操作', key: 'putawayListAction', width: 100, align: 'center', scopedSlots: { customRender: 'putawayListAction' } }
@@ -577,9 +577,7 @@
       showUnAudit (status) {
         return this.isAuditedOnly(status)
       },
-      showExecuteInbound (status) {
-        return false
-      },
+
       /** 更多菜单：已审核或已入库时可手动重发堆垛（与后端 RedispatchStackerTasks 一致） */
       showRedispatchStackerMenuItem (record) {
         return false
@@ -954,23 +952,7 @@
         return m[s] || 'default'
       },
 
-      executeWarehouseInbound (record) {
-        wcsOtherInboundExecuteWarehouseInbound({ id: record.id }).then((res) => {
-          if (res.success) {
-            const msg = res.message || '入库成功'
-            if (msg.indexOf('异常') >= 0 || msg.indexOf('失败') >= 0) {
-              this.$message.warning(msg)
-            } else {
-              this.$message.success(msg)
-            }
-            this.$refs.table.refresh()
-          } else {
-            this.$message.error(res.message || '入库失败')
-          }
-        }).catch((err) => {
-          this.$message.error((err && err.message) || '入库失败')
-        })
-      }
+
     }
 
   }

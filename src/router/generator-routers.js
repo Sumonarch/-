@@ -42,6 +42,40 @@ const constantRouterComponents = {
  * 将部分固定子菜单挂到后台目录菜单下（以 meta.title 匹配：库存管理、入库管理、基础资料、出库管理）。
  * 未匹配时保持为根级，不阻断登录。
  */
+/**
+ * IWMS：入/出库已合并为统一主表，播种墙为流程步骤而非独立业务菜单。
+ * 隐藏后台仍配置的「播种墙入/出库」菜单项，并把「其它入/出库」显示为「入库单/出库单」。
+ */
+function normalizeIwmsUnifiedStockMenus (flatList) {
+  if (!Array.isArray(flatList) || flatList.length === 0) return
+  const norm = (c) => String(c || '').replace(/\\/g, '/')
+  flatList.forEach((item) => {
+    const comp = norm(item.component)
+    const title = item.meta && item.meta.title != null ? String(item.meta.title) : ''
+
+    if (comp.includes('WcsSowingWallInbound') || /播种墙.*入库/.test(title)) {
+      item.hidden = true
+      if (item.meta) item.meta.show = false
+      return
+    }
+    if (comp.includes('WcsSowingWallOutbound') || /播种墙.*出库/.test(title)) {
+      item.hidden = true
+      if (item.meta) item.meta.show = false
+      return
+    }
+    if (comp.includes('WcsOtherInbound') && item.meta) {
+      if (item.meta.title === '其它入库' || item.meta.title === '其他入库') {
+        item.meta.title = '入库单'
+      }
+    }
+    if (comp.includes('WcsOtherOutbound') && item.meta) {
+      if (item.meta.title === '其它出库' || item.meta.title === '其他出库') {
+        item.meta.title = '出库单'
+      }
+    }
+  })
+}
+
 function assignWcsStaticMenuParents (flatList) {
   const parentTitleByKey = {
     wcsLogisticsStockFlow: '库存管理',
@@ -159,7 +193,7 @@ const staticExtraMenus = [
     name: 'wcsPallet',
     path: '/logistics-wcs/pallet',
     component: 'wcs/WcsPallet/index',
-    meta: { title: 'IWMS托盘', icon: 'block', show: true }
+    meta: { title: 'IWMS容器', icon: 'block', show: true }
   },
   {
     id: 'static-wcs-sowing-outbound-wave',
@@ -311,6 +345,7 @@ export const generatorDynamicRouter = (data) => {
       }
     })
     assignWcsStaticMenuParents(resNav)
+    normalizeIwmsUnifiedStockMenus(resNav)
     const menuNav = []
     const childrenNav = []
     //      后端数据, 根级树数组,  根级 PID

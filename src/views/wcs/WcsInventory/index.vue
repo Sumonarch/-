@@ -15,20 +15,27 @@
               </a-form-item>
             </a-col>
             <a-col :md="8" :sm="24">
-              <a-form-item label="库位编码">
-                <a-input v-model="queryParam.locationCode" allow-clear placeholder="请输入库位编码" />
+              <a-form-item label="容器（托盘）">
+                <a-input v-model="queryParam.palletCode" allow-clear placeholder="绑定容器（托盘）码，模糊查询" />
               </a-form-item>
             </a-col>
           </a-row>
           <a-row :gutter="48" style="margin-top: 16px;">
+            <a-col :md="8" :sm="24">
+              <a-form-item label="库位编码">
+                <a-input v-model="queryParam.locationCode" allow-clear placeholder="当前所在库位" />
+              </a-form-item>
+            </a-col>
             <a-col :md="8" :sm="24">
               <a-form-item label="库区">
                 <a-input v-model="queryParam.area" allow-clear placeholder="请输入库区" />
               </a-form-item>
             </a-col>
             <a-col :md="8" :sm="24">
-              <a-button type="primary" @click="$refs.table.refresh(true)">查询</a-button>
-              <a-button style="margin-left: 8px" @click="resetQuery">重置</a-button>
+              <a-form-item label=" ">
+                <a-button type="primary" @click="$refs.table.refresh(true)">查询</a-button>
+                <a-button style="margin-left: 8px" @click="resetQuery">重置</a-button>
+              </a-form-item>
             </a-col>
           </a-row>
         </a-form>
@@ -80,9 +87,9 @@
       @close="closeDetail"
     >
       <a-tabs v-model="detailModalTab">
-        <a-tab-pane key="inventory" tab="库位库存明细">
+        <a-tab-pane key="inventory" tab="容器库存明细">
           <p style="margin-bottom: 12px; color: rgba(0,0,0,.45); font-size: 13px;">
-            以下为该物料在各库位上的库存明细（与主列表筛选无关）。
+            以下为该物料按容器（托盘）维度的库存明细，物料随容器移动（与主列表筛选无关）。
           </p>
           <s-table
             v-if="detailVisible && detailMaterialId"
@@ -184,8 +191,8 @@
           { title: '物料名称', dataIndex: 'materialName', ellipsis: true },
           { title: '规格', dataIndex: 'specification' },
           { title: '单位', dataIndex: 'unit', width: 72 },
+          { title: '容器（托盘）', dataIndex: 'palletCode' },
           { title: '库位编码', dataIndex: 'locationCode' },
-          { title: '库位名称', dataIndex: 'locationName' },
           { title: '库区', dataIndex: 'area' },
           { title: '库存数量', dataIndex: 'quantity', width: 100 },
           { title: '状态', dataIndex: 'status', width: 88 },

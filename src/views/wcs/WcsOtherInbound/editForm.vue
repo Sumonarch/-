@@ -348,7 +348,7 @@ export default {
           scopedSlots: { customRender: 'quantity' }
         },
         {
-          title: '托盘码',
+          title: '容器（托盘）码',
           dataIndex: 'palletCode',
           width: 120,
           scopedSlots: { customRender: 'palletCode' }

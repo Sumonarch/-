@@ -15,3 +15,12 @@ export function wcsPalletAdd (data) {
     data
   })
 }
+
+/** 容器账面库存（多物料） */
+export function wcsPalletInventoryByPallet (parameter) {
+  return axios({
+    url: '/wcsPallet/InventoryByPallet',
+    method: 'get',
+    params: parameter
+  })
+}

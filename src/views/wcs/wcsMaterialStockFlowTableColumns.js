@@ -6,7 +6,7 @@ export const wcsMaterialStockFlowTableColumns = [
   { title: '物料编码', dataIndex: 'materialCode', width: 120, ellipsis: true },
   { title: '物料名称', dataIndex: 'materialName', ellipsis: true },
   { title: '单号', dataIndex: 'orderNo', width: 180, ellipsis: true },
-  { title: '库位编码', dataIndex: 'locationCode', width: 120, ellipsis: true },
+  { title: '容器编码', dataIndex: 'palletCode', width: 120, ellipsis: true },
   {
     title: '数量',
     dataIndex: 'quantity',

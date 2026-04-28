@@ -40,10 +40,10 @@
         </a-row>
         <a-row :gutter="16" class="putaway-pallet-row">
           <a-col :xs="24" :lg="10">
-            <a-form-item label="托盘号" :labelCol="{ span: 7 }" :wrapperCol="{ span: 17 }">
+            <a-form-item label="容器号" :labelCol="{ span: 7 }" :wrapperCol="{ span: 17 }">
               <a-input
-                v-decorator="['palletCode', { rules: [{ required: true, message: '请输入托盘号' }] }]"
-                placeholder="请输入托盘号"
+                v-decorator="['palletCode', { rules: [{ required: true, message: '请输入容器号' }] }]"
+                placeholder="请输入容器号"
               />
             </a-form-item>
           </a-col>

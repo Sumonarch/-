@@ -136,6 +136,50 @@ export function wcsOtherOutboundAudit (parameter) {
 }
 
 /**
+ * 审核（带备注）
+ */
+export function wcsOtherOutboundAuditWithRemark (parameter) {
+  return axios({
+    url: '/wcsOtherOutbound/AuditWithRemark',
+    method: 'post',
+    data: parameter
+  })
+}
+
+/**
+ * 发货确认
+ */
+export function wcsOtherOutboundConfirmShipment (parameter) {
+  return axios({
+    url: '/wcsOtherOutbound/ConfirmShipment',
+    method: 'post',
+    data: parameter
+  })
+}
+
+/**
+ * 完成出库
+ */
+export function wcsOtherOutboundCompleteOutbound (parameter) {
+  return axios({
+    url: '/wcsOtherOutbound/CompleteOutbound',
+    method: 'post',
+    data: parameter
+  })
+}
+
+/**
+ * 出库统计
+ */
+export function wcsOtherOutboundGetStatistics (parameter) {
+  return axios({
+    url: '/wcsOtherOutbound/GetOutboundStatistics',
+    method: 'get',
+    params: parameter
+  })
+}
+
+/**
  * 反审核
  */
 export function wcsOtherOutboundUnAudit (parameter) {
@@ -152,6 +196,15 @@ export function wcsOtherOutboundUnAudit (parameter) {
 export function wcsOtherOutboundDispatchReturnToSlot (parameter) {
   return axios({
     url: '/wcsOtherOutbound/DispatchReturnToSlot',
+    method: 'post',
+    data: parameter
+  })
+}
+
+/** 从容器码发起余量回库（接驳在途有库存时） */
+export function wcsOtherOutboundDispatchReturnToSlotByPallet (parameter) {
+  return axios({
+    url: '/wcsOtherOutbound/DispatchReturnToSlotByPallet',
     method: 'post',
     data: parameter
   })

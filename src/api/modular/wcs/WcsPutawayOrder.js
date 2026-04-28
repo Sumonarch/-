@@ -113,7 +113,7 @@ export function wcsPutawayOrderUnbindPallet (parameter) {
   })
 }
 
-/** 待上架：改绑托盘（与 PDA ReplacePallet 一致） */
+/** 待上架：改绑容器（与 PDA ReplacePallet 一致） */
 export function wcsPutawayOrderReplacePallet (parameter) {
   return axios({
     url: '/wcsPutawayOrder/ReplacePallet',
